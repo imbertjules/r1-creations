@@ -2,18 +2,18 @@
   'use strict';
 
   // Carte « Kanban » : les cartes ouvertes des tableaux Hermes de l'usine.
-  // La liste vient de data.json, publié à côté de cette page par
+  // La liste vient de data.json, publié chiffré (AES-256-GCM) à côté de cette page par
   // kanban/outil/r1_kanban_rapport.py (copie fix : /opt/data/scripts/r1_kanban_rapport.py).
+  // Le code est demandé une fois ; la clé dérivée est gardée dans creationStorage.
   // Molette : précédent / suivant (défile le texte en fiche détail).
   // Bouton latéral : suivant en liste, retour à la liste en détail.
   // Appui sur le corps : ouvre la fiche détail / retourne à la liste.
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste) ou retourne à la liste (détail).
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
-  var CLE_CACHE = PREFIXE + '.cache.v1';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
   var CLE_POSITION = PREFIXE + '.pos.v1';
   var DELAI = 8000;
@@ -415,78 +415,6 @@
 
   // --- données -------------------------------------------------------------
 
-  function enCache() {
-    return lire(CLE_CACHE).then(function (brut) {
-      if (S.data) return true;
-      var txt = dec(brut);
-      if (!txt) return false;
-      var obj = null;
-      try { obj = JSON.parse(txt); } catch (e) { obj = null; }
-      if (!obj) return false;
-      var ok = appliquer(obj, false, obj.lu);
-      if (!ok) { S.data = null; S.cartes = []; }
-      return ok;
-    }).catch(function () { return false; });
-  }
-
-  function charger() {
-    if (typeof window.fetch !== 'function') {
-      return enCache().then(function (ok) {
-        if (!ok) { setEtat('erreur'); render(); }
-        return ok;
-      });
-    }
-
-    var tueur = null;
-    var options = { cache: 'no-store' };
-    try {
-      if (window.AbortController) {
-        tueur = new AbortController();
-        options.signal = tueur.signal;
-      }
-    } catch (e) { /* options simples */ }
-
-    var stop = setTimeout(function () {
-      if (tueur && tueur.abort) tueur.abort();
-    }, DELAI);
-
-    return window.fetch(DATA_URL + '?t=' + Date.now(), options).then(function (r) {
-      if (!r.ok) throw new Error('http ' + r.status);
-      return r.json();
-    }).then(function (j) {
-      clearTimeout(stop);
-      if (!appliquer(j, true, null)) throw new Error('forme');
-      ecrire(CLE_CACHE, enc(JSON.stringify({
-        v: 1,
-        genere: S.data.genere,
-        genere_ts: S.data.genere_ts,
-        total: S.data.total,
-        comptes: S.data.comptes,
-        boards: S.data.boards,
-        exclues: S.data.exclues,
-        cartes: S.cartes,
-        lu: maintenant()
-      })));
-      return true;
-    }).catch(function () {
-      clearTimeout(stop);
-      if (S.data) {
-        S.frais = false;
-        if (!S.lu) S.lu = maintenant();
-        render();
-        return true;
-      }
-      return enCache().then(function (ok) {
-        if (!ok) {
-          S.frais = false;
-          setEtat('erreur');
-          render();
-        }
-        return ok;
-      });
-    });
-  }
-
   // --- démarrage -----------------------------------------------------------
 
   function init() {
@@ -531,27 +459,34 @@
 
     // Molette.
     window.addEventListener('scrollUp', function () {
+      if (R1Verrou.occupe()) return;
       if (S.vue === 'detail') defiler(-1);
       else go(-1);
     });
     window.addEventListener('scrollDown', function () {
+      if (R1Verrou.occupe()) return;
       if (S.vue === 'detail') defiler(1);
       else go(1);
     });
 
     // Bouton latéral.
     window.addEventListener('sideClick', function () {
+      if (R1Verrou.occupe()) return;
       if (S.vue === 'detail') fermerDetail();
       else if (S.data) go(1);
-      else if (S.etat === 'erreur') charger();
+      else if (S.etat === 'erreur') R1Verrou.recharger();
     });
 
     // Appuis longs envoyés par le r1.
-    window.addEventListener('longPressStart', debutAppuiLong);
+    window.addEventListener('longPressStart', function () {
+      if (R1Verrou.occupe()) return;
+      debutAppuiLong();
+    });
     window.addEventListener('longPressEnd', function () { finAppuiLong(false); });
 
     // Repli tactile / souris pour un appui long (bureau et tests).
     function pointerDown(ev) {
+      if (R1Verrou.occupe()) return;
       if (ev && ev.button !== undefined && ev.button !== 0) return;
       clearTimeout(minuteurLong);
       minuteurLong = setTimeout(function () {
@@ -572,9 +507,10 @@
 
     // Appui sur le corps : ouvre la fiche, ou revient à la liste.
     el.ecran.addEventListener('click', function () {
+      if (R1Verrou.occupe()) return;
       if (Date.now() < ignorerClicJusqua) return;
       if (!S.data) {
-        if (S.etat === 'erreur') charger();
+        if (S.etat === 'erreur') R1Verrou.recharger();
         return;
       }
       if (S.vue === 'detail') fermerDetail();
@@ -583,6 +519,7 @@
 
     // Clavier de bureau.
     window.addEventListener('keydown', function (ev) {
+      if (R1Verrou.occupe()) return;
       var k = ev.key;
       if (k === 'ArrowDown') {
         ev.preventDefault();
@@ -594,7 +531,7 @@
         else go(-1);
       } else if (k === ' ' || k === 'Spacebar' || k === 'Enter') {
         ev.preventDefault();
-        if (!S.data) { if (S.etat === 'erreur') charger(); return; }
+        if (!S.data) { if (S.etat === 'erreur') R1Verrou.recharger(); return; }
         if (S.vue === 'detail') fermerDetail();
         else ouvrirDetail();
       } else if (k === 'Escape' || k === 'Backspace') {
@@ -617,7 +554,7 @@
         render();
       } else if (k === 'r' || k === 'R') {
         ev.preventDefault();
-        charger();
+        R1Verrou.recharger();
       } else if (k === 'l' || k === 'L') {
         ev.preventDefault();
         debutAppuiLong();
@@ -627,10 +564,12 @@
 
     // Erreurs de script : état lisible plutôt que page figée.
     window.addEventListener('error', function () {
+      if (R1Verrou.occupe()) return;
       if (!S.data) { setEtat('erreur'); render(); }
       else if (el.etat) el.etat.textContent = 'erreur';
     });
     window.addEventListener('unhandledrejection', function () {
+      if (R1Verrou.occupe()) return;
       if (!S.data) { setEtat('erreur'); render(); }
       else if (el.etat) el.etat.textContent = 'erreur';
     });
@@ -652,10 +591,17 @@
     }).catch(function () {});
 
     Promise.all([pFiltres, pPos]).then(function () {
-      return enCache();
-    }).then(function () {
-      return charger();
+      R1Verrou.demarrer({
+        prefixe: PREFIXE,
+        url: DATA_URL,
+        valider: function (j) {
+          return !!(j && j.v === 1 && Array.isArray(j.cartes) && j.cartes.length &&
+                    Array.isArray(j.boards) && j.boards.length);
+        },
+        surDonnees: function (obj, infos) { appliquer(obj, infos.frais, infos.lu); }
+      });
     }).catch(function () {
+      if (R1Verrou.occupe()) return;
       setEtat('erreur');
       render();
     });

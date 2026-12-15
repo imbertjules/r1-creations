@@ -6,11 +6,10 @@
   // Page 3 : ou j en suis. Les chiffres viennent de data.json, publie a cote.
   // Molette et bouton lateral : element suivant ou precedent.
   // Appui sur le nom de page en haut : change de page.
-  // Cache : le dernier releve connu est garde dans creationStorage.
+  // Donnees chiffrees (AES-256-GCM) : le code est demande une fois, la cle derivee
+  // est gardee par le verrou dans creationStorage ; rien n'est mis en cache en clair.
 
   var DATA_URL = 'data.json';
-  var KEY_CACHE = 'r1.ventes.cache.v1';
-  var TIMEOUT = 8000;
   var PAGES = ['totaux', 'détail', 'où on en est'];
 
   var S = {
@@ -292,53 +291,14 @@
 
   // --- chargement ---------------------------------------------------------
 
-  function appliquer(d, frais) {
+  function appliquer(d, frais, lu) {
     if (!d || !d.totaux || d.totaux.ventes === undefined) return false;
     S.data = d;
     S.detail = detailConstruit(d);
     S.frais = !!frais;
-    if (!frais) S.lu = court(d.maj);
+    if (!frais) S.lu = lu || court(d.maj);
     render();
     return true;
-  }
-
-  function enCache() {
-    lire(KEY_CACHE).then(function (brut) {
-      var txt = dec(brut);
-      if (!txt) { render(); return; }
-      var obj = null;
-      try { obj = JSON.parse(txt); } catch (e) { obj = null; }
-      if (!obj || !obj.data) { render(); return; }
-      if (!appliquer(obj.data, false)) render();
-    }).catch(function () { render(); });
-  }
-
-  function charger() {
-    var tueur = null;
-    var options = { cache: 'no-store' };
-
-    if (!window.fetch) { setEtat('vide'); render(); return; }
-    try {
-      if (window.AbortController) {
-        tueur = new AbortController();
-        options.signal = tueur.signal;
-      }
-    } catch (e) { /* options simples */ }
-
-    var stop = setTimeout(function () { if (tueur && tueur.abort) tueur.abort(); }, TIMEOUT);
-
-    window.fetch(DATA_URL + '?t=' + Date.now(), options).then(function (r) {
-      if (!r.ok) throw new Error('http ' + r.status);
-      return r.json();
-    }).then(function (j) {
-      clearTimeout(stop);
-      if (!appliquer(j, true)) throw new Error('forme');
-      ecrire(KEY_CACHE, enc(JSON.stringify({ v: 1, lu: maintenant(), data: j })));
-    }).catch(function () {
-      clearTimeout(stop);
-      S.frais = false;
-      render();
-    });
   }
 
   // --- demarrage ----------------------------------------------------------
@@ -372,24 +332,43 @@
 
     el.page.addEventListener('click', function (ev) {
       ev.stopPropagation();
+      if (R1Verrou.occupe()) return;
       tournerPage();
     });
 
-    el.ecran.addEventListener('click', function () { suivant(); });
+    el.ecran.addEventListener('click', function () {
+      if (R1Verrou.occupe()) return;
+      suivant();
+    });
 
-    window.addEventListener('scrollUp', function () { precedent(); });
-    window.addEventListener('scrollDown', function () { suivant(); });
-    window.addEventListener('sideClick', function () { suivant(); });
+    window.addEventListener('scrollUp', function () {
+      if (R1Verrou.occupe()) return;
+      precedent();
+    });
+    window.addEventListener('scrollDown', function () {
+      if (R1Verrou.occupe()) return;
+      suivant();
+    });
+    window.addEventListener('sideClick', function () {
+      if (R1Verrou.occupe()) return;
+      suivant();
+    });
 
     window.addEventListener('keydown', function (ev) {
+      if (R1Verrou.occupe()) return;
       if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); suivant(); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); precedent(); }
       else if (ev.key === 'p' || ev.key === 'P') { ev.preventDefault(); tournerPage(); }
+      else if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); R1Verrou.recharger(); }
     });
 
     render();
-    enCache();
-    charger();
+    R1Verrou.demarrer({
+      prefixe: 'r1.ventes',
+      url: DATA_URL,
+      valider: function (d) { return !!(d && d.totaux && d.totaux.ventes !== undefined); },
+      surDonnees: function (obj, infos) { appliquer(obj, infos.frais, infos.lu); }
+    });
   }
 
   window.__carte = function () {

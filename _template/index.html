@@ -6,9 +6,10 @@
 <title>Mon appli</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="verrou.css">
 </head>
 <body>
-<div id="ecran" data-etat="chargement" data-source="aucune" data-version="0.1.0">
+<div id="ecran" data-etat="chargement" data-source="aucune" data-version="0.2.0">
   <div id="barre"><i id="prog"></i></div>
   <header>
     <span id="titre">Mon appli</span>
@@ -20,10 +21,12 @@
   </main>
   <footer>
     <span id="etat"></span>
-    <span id="version">v0.1.0</span>
+    <span id="version">v0.2.0</span>
   </footer>
   <div id="appui-long" hidden>Appui long</div>
 </div>
+<script src="chiffrement.js"></script>
+<script src="verrou.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -4,7 +4,9 @@
 Lit les tableaux Hermes kanban du fix avec la CLI du conteneur `hermes`
 (`hermes kanban boards`, `--board <slug> list --json`, `--board <slug> show <id> --json`),
 garde les cartes ouvertes (blocked, triage, todo, ready, scheduled, review, running),
-exclut les cartes done et archivées (celles-ci sont seulement comptées) et écrit :
+exclut les cartes done et archivées (celles-ci sont seulement comptées). Le résultat
+est chiffré en AES-256-GCM (clé dérivée du code des cartes lu dans Vaultwarden) et
+écrit dans `kanban/data.json` sous forme d'enveloppe :
 
   - `board`        : slug du tableau (jules, labess, vente, ...)
   - `board_nom`    : nom lisible du tableau
@@ -16,8 +18,9 @@ exclut les cartes done et archivées (celles-ci sont seulement comptées) et éc
   - `maj_ts`       : date de dernière activité (epoch secondes), pour l'âge affiché
 
 Le script est en lecture seule sur les kanbans : il ne crée, ne modifie ni n'archive
-aucune carte. En cas d'échec de lecture, il sort en code 2 sans toucher au fichier
-existant : le dernier relevé valide reste en place.
+aucune carte. En cas d'échec de lecture, ou si le code des cartes n'est pas lisible
+dans le coffre, il sort en code 2 sans toucher au fichier existant : le dernier
+relevé valide reste en place. Le code n'est jamais écrit dans le dépôt.
 
 Usage :
   r1_kanban_rapport.py                 # écrit kanban/data.json dans le dépôt r1-creations
@@ -42,6 +45,21 @@ HERMES = [
     "docker", "exec", "-u", "hermes", "hermes",
     "/opt/hermes/.venv/bin/hermes", "kanban",
 ]
+def _module_chiffrement():
+    """Charge outils/chiffrement.py (depot ou copie fix) sans dependre du cwd."""
+    candidats = [
+        Path(__file__).resolve().parent.parent.parent / "outils",
+        Path("/opt/data/workspace/r1-creations/outils"),
+    ]
+    for dossier in candidats:
+        if (dossier / "chiffrement.py").exists():
+            if str(dossier) not in sys.path:
+                sys.path.insert(0, str(dossier))
+            import chiffrement
+            return chiffrement
+    raise Echec("module de chiffrement introuvable (outils/chiffrement.py)")
+
+
 ICI = Path(__file__).resolve()
 if ICI.parent.name == "outil" and (ICI.parent.parent / "creation.json").is_file():
     DEFAUT_SORTIE = ICI.parent.parent
@@ -401,9 +419,19 @@ def main() -> int:
         print("simulation : rien n'a été écrit")
         return 0
 
+    try:
+        ch = _module_chiffrement()
+        code = ch.code_des_cartes()
+    except Echec as e:
+        print(f"ECHEC : {e} — data.json inchangé", file=sys.stderr)
+        return 2
+    except Exception as e:
+        print(f"ECHEC : code des cartes indisponible ({e}) — data.json inchangé", file=sys.stderr)
+        return 2
+
     chemin = sortie / "data.json"
-    ecrire_atomique(chemin, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    print(f"écrit : {chemin}")
+    ecrire_atomique(chemin, ch.chiffrer_json(data, code))
+    print(f"écrit : {chemin} (chiffré)")
 
     if a.publier:
         try:

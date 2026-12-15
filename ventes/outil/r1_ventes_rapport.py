@@ -15,8 +15,10 @@ Ce que ce script fait, dans cet ordre :
    `/opt/data/ventes/garmin/` (bouton « Export CSV » des documents Garmin) et
    ne garde que les lignes dont la date de transaction tombe dans la periode
    annoncee : deux periodes ne sont jamais melangees.
-3. **Il ecrit** `data.json` (ce que lit la carte) et `etat.md` (le meme contenu,
-   lisible par un humain, avec la source et la date de chaque chiffre).
+3. **Il chiffre et ecrit** `data.json` (ce que lit la carte) et `etat.md.enc`
+   (le meme contenu lisible par un humain, chiffre), en AES-256-GCM avec le code
+   des cartes lu dans Vaultwarden. Aucun contenu en clair n'est ecrit dans le
+   dossier publie.
 4. **En cas d echec** (aucun courriel lisible, aucun CSV exploitable, aucune
    ligne dans la periode), il sort en code 2 **sans toucher** aux fichiers
    existants : le dernier fichier valide reste en place.
@@ -25,7 +27,7 @@ Ce qu il ne fait pas : aucune connexion au tableau marchand Garmin, aucun envoi,
 aucune ecriture dans la boite, aucun marquage lu.
 
 Usage :
-  r1_ventes_rapport.py                     # ecrit data.json et etat.md, puis affiche le resume
+  r1_ventes_rapport.py                     # chiffre et ecrit data.json + etat.md.enc, affiche le resume
   r1_ventes_rapport.py --publier           # idem, puis commit et push du depot r1-creations
   r1_ventes_rapport.py --simuler           # n ecrit rien, affiche le resume
   r1_ventes_rapport.py --sortie /chemin    # autre dossier de sortie (defaut : ventes/ du depot)
@@ -53,6 +55,20 @@ IMAP_HOTE = "imap.gmail.com"
 IMAP_DOSSIER = '"[Gmail]/Tous les messages"'
 EXPEDITEUR = "noreply@garmin.com"
 SUJET = "Your Sales Report Is Ready"
+
+def _module_chiffrement():
+    """Charge outils/chiffrement.py (depot ou copie fix) sans dependre du cwd."""
+    candidats = [
+        Path(__file__).resolve().parent.parent.parent / "outils",
+        Path("/opt/data/workspace/r1-creations/outils"),
+    ]
+    for dossier in candidats:
+        if (dossier / "chiffrement.py").exists():
+            if str(dossier) not in sys.path:
+                sys.path.insert(0, str(dossier))
+            import chiffrement
+            return chiffrement
+    raise Echec("module de chiffrement introuvable (outils/chiffrement.py)")
 
 DEFAUT_CSV = Path("/opt/data/ventes/garmin")
 DEFAUT_KIEZELPAY = Path("/opt/data/ventes/kiezelpay")
@@ -539,7 +555,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Releve des ventes pour la carte r1")
     ap.add_argument("--csv", default=str(DEFAUT_CSV), help="dossier des exports CSV Garmin")
     ap.add_argument("--kiezelpay", default=str(DEFAUT_KIEZELPAY), help="dossier des releves JSON KiezelPay")
-    ap.add_argument("--sortie", default=str(DEFAUT_SORTIE), help="dossier de data.json et etat.md")
+    ap.add_argument("--sortie", default=str(DEFAUT_SORTIE), help="dossier de data.json et etat.md.enc")
     ap.add_argument("--publier", action="store_true", help="commit et push apres ecriture")
     ap.add_argument("--simuler", action="store_true", help="n ecrit rien")
     a = ap.parse_args()
@@ -558,10 +574,26 @@ def main() -> int:
     print(resume(d))
     if a.simuler:
         return 0
+
+    try:
+        ch = _module_chiffrement()
+        code = ch.code_des_cartes()
+    except Echec as e:
+        print(f"echec : {e}", file=sys.stderr)
+        print("rien n a ete ecrit, le dernier fichier valide reste en place", file=sys.stderr)
+        return 2
+    except Exception as e:  # code du coffre indisponible / verrouille
+        print(f"echec : code des cartes indisponible ({e})", file=sys.stderr)
+        print("rien n a ete ecrit, le dernier fichier valide reste en place", file=sys.stderr)
+        return 2
+
     sortie = Path(a.sortie)
-    ecrire_atomique(sortie / "data.json", json.dumps(d, ensure_ascii=False, indent=1) + "\n")
-    ecrire_atomique(sortie / "etat.md", etat_markdown(d, releve, exports, kp))
-    print(f"ecrit : {sortie/'data.json'} et {sortie/'etat.md'}")
+    ecrire_atomique(sortie / "data.json", ch.chiffrer_json(d, code))
+    ecrire_atomique(sortie / "etat.md.enc", ch.chiffrer_texte(etat_markdown(d, releve, exports, kp), code))
+    ancien = sortie / "etat.md"
+    if ancien.exists():
+        ancien.unlink()  # plus de version en clair dans le dossier publie
+    print(f"ecrit : {sortie/'data.json'} et {sortie/'etat.md.enc'} (chiffres)")
     if a.publier:
         try:
             publier(sortie)

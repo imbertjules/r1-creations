@@ -31,7 +31,7 @@
       "description": "Tes sujets ouverts, un par ecran",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "date": "2026-12-15"
     },
     {
@@ -41,7 +41,7 @@
       "description": "Tes ventes Garmin et KiezelPay, source par source",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "date": "2026-12-15"
     },
     {
@@ -61,7 +61,7 @@
       "description": "Les cartes ouvertes de l'usine, par tableau et par statut",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "date": "2026-12-15"
     }
   ]

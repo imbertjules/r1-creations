@@ -8,9 +8,7 @@
   // Cache : la derniere liste connue est gardee dans creationStorage.
 
   var DATA_URL = 'data.json';
-  var KEY_CACHE = 'r1.todo.cache.v1';
   var KEY_MODE = 'r1.todo.mode.v1';
-  var TIMEOUT = 8000;
 
   var S = {
     liste: [],
@@ -186,71 +184,14 @@
 
   // --- chargement ---------------------------------------------------------
 
-  function appliquer(brut, frais) {
+  function appliquer(brut, frais, lu) {
     if (!brut || !brut.sujets || !brut.sujets.length) return false;
     S.liste = brut.sujets.map(nettoyer);
     S.maj = brut.maj || null;
     S.frais = !!frais;
-    if (!frais) S.lu = brut.lu || court(brut.maj);
+    if (!frais) S.lu = lu || brut.lu || court(brut.maj);
     render();
     return true;
-  }
-
-  function enCache() {
-    lire(KEY_CACHE).then(function (brut) {
-      var txt = dec(brut);
-      if (!txt) { render(); return; }
-      var obj = null;
-      try { obj = JSON.parse(txt); } catch (e) { obj = null; }
-      if (!obj) { render(); return; }
-      if (!appliquer(obj, false)) render();
-    }).catch(function () { render(); });
-  }
-
-  function charger() {
-    var tueur = null;
-    var minuteur = null;
-    var options = { cache: 'no-store' };
-
-    if (window.fetch) {
-      try {
-        if (window.AbortController) {
-          tueur = new AbortController();
-          options.signal = tueur.signal;
-        } else {
-          minuteur = setTimeout(function () { tueur = { abort: function () {} }; }, TIMEOUT);
-        }
-      } catch (e) { /* options simples */ }
-    }
-
-    if (!window.fetch) {
-      setEtat('vide');
-      pied();
-      return;
-    }
-
-    var stop = setTimeout(function () { if (tueur && tueur.abort) tueur.abort(); }, TIMEOUT);
-
-    window.fetch(DATA_URL + '?t=' + Date.now(), options).then(function (r) {
-      if (!r.ok) throw new Error('http ' + r.status);
-      return r.json();
-    }).then(function (j) {
-      clearTimeout(stop);
-      if (minuteur) clearTimeout(minuteur);
-      if (!appliquer(j, true)) throw new Error('forme');
-      ecrire(KEY_CACHE, enc(JSON.stringify({
-        v: 1,
-        maj: S.maj,
-        lu: maintenant(),
-        sujets: j.sujets
-      })));
-    }).catch(function () {
-      clearTimeout(stop);
-      if (minuteur) clearTimeout(minuteur);
-      // On garde la liste en cache, avec sa date, plutot que rien.
-      S.frais = false;
-      render();
-    });
   }
 
   // --- demarrage ----------------------------------------------------------
@@ -276,25 +217,39 @@
     });
 
     // Appui sur le corps : sujet suivant.
-    el.ecran.addEventListener('click', function () { go(1); });
+    el.ecran.addEventListener('click', function () {
+      if (R1Verrou.occupe()) return;
+      go(1);
+    });
 
     // Molette.
-    window.addEventListener('scrollUp', function () { go(-1); });
-    window.addEventListener('scrollDown', function () { go(1); });
+    window.addEventListener('scrollUp', function () {
+      if (R1Verrou.occupe()) return;
+      go(-1);
+    });
+    window.addEventListener('scrollDown', function () {
+      if (R1Verrou.occupe()) return;
+      go(1);
+    });
 
     // Bouton lateral.
-    window.addEventListener('sideClick', function () { go(1); });
+    window.addEventListener('sideClick', function () {
+      if (R1Verrou.occupe()) return;
+      go(1);
+    });
 
     // Clavier, pour essayer dans un navigateur de bureau.
     window.addEventListener('keydown', function (ev) {
+      if (R1Verrou.occupe()) return;
       if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); go(1); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); go(-1); }
       else if (ev.key === 'f' || ev.key === 'F') { ev.preventDefault(); basculer(); }
+      else if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); R1Verrou.recharger(); }
     });
 
     render();
 
-    // Le filtre choisi la fois derniere, puis le cache, puis le reseau.
+    // Le filtre choisi la fois derniere, puis le code et les donnees chiffrees.
     lire(KEY_MODE).then(function (brut) {
       var m = dec(brut);
       if (m === 'toi' || m === 'tout') {
@@ -303,10 +258,16 @@
         el.filtre.textContent = m;
         render();
       }
-      enCache();
-    }).catch(function () { enCache(); });
+    }).catch(function () {});
 
-    charger();
+    R1Verrou.demarrer({
+      prefixe: 'r1.todo',
+      url: DATA_URL,
+      valider: function (d) { return !!(d && d.sujets && d.sujets.length); },
+      surDonnees: function (obj, infos) {
+        appliquer(obj, infos.frais, infos.lu);
+      }
+    });
   }
 
   window.__carte = function () {

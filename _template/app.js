@@ -1,20 +1,23 @@
 (function () {
   'use strict';
 
-  // Modele de creation r1 — 240 x 282.
+  // Modele de creation r1 — 240 x 282, protegee par code par defaut.
   // Regles de forme des textes affiches ou lus : pas de apostrophe, pas de forme elidee
   // (l ecran, d un, qu il...) ; accents permis a l affichage.
   // Evenements r1 : scrollUp, scrollDown, sideClick, longPressStart, longPressEnd.
   // Le clavier reprend les memes gestes pour essayer dans un navigateur de bureau.
   //
+  // Donnees : data.json est une enveloppe AES-256-GCM (outils/chiffrement.py pour l ecrire,
+  // chiffrement.js + verrou.js pour la lire). Le code est demande une fois sur l ecran de
+  // verrou ; la cle derivee est gardee dans creationStorage (secure puis plain). Le code
+  // lui-meme n'est jamais stocke ni ecrit dans le depot.
+  //
   // A personnaliser : VERSION, PREFIXE, les textes, l URL de donnees, actionAppuiLong().
 
-  var VERSION = '0.1.0';
+  var VERSION = '0.2.0';
   var PREFIXE = 'r1.mon-appli';
   var DATA_URL = 'data.json';
-  var CLE_CACHE = PREFIXE + '.cache.v1';
   var CLE_POSITION = PREFIXE + '.pos.v1';
-  var DELAI = 8000;
   var APPUI_LONG_MS = 650;
 
   var S = {
@@ -192,67 +195,6 @@
     if (!annuler) actionAppuiLong();
   }
 
-  // --- donnees -------------------------------------------------------------
-
-  function enCache() {
-    return lire(CLE_CACHE).then(function (brut) {
-      var txt = dec(brut);
-      if (!txt) return false;
-      var obj = null;
-      try { obj = JSON.parse(txt); } catch (e) { obj = null; }
-      if (!obj) return false;
-      return appliquer(obj.items, obj.maj, false, obj.lu);
-    }).catch(function () { return false; });
-  }
-
-  function charger() {
-    if (typeof window.fetch !== 'function') {
-      return enCache().then(function (ok) {
-        if (!ok) { setEtat('erreur'); render(); }
-        return ok;
-      });
-    }
-
-    var tueur = null;
-    var options = { cache: 'no-store' };
-    try {
-      if (window.AbortController) {
-        tueur = new AbortController();
-        options.signal = tueur.signal;
-      }
-    } catch (e) { /* options simples */ }
-
-    var stop = setTimeout(function () {
-      if (tueur && tueur.abort) tueur.abort();
-    }, DELAI);
-
-    return window.fetch(DATA_URL + '?t=' + Date.now(), options).then(function (r) {
-      if (!r.ok) throw new Error('http ' + r.status);
-      return r.json();
-    }).then(function (j) {
-      clearTimeout(stop);
-      if (!j || !Array.isArray(j.items) || !j.items.length) throw new Error('forme');
-      appliquer(j.items, j.maj, true, null);
-      ecrire(CLE_CACHE, enc(JSON.stringify({
-        v: 1,
-        maj: S.maj,
-        lu: maintenant(),
-        items: S.items
-      })));
-      return true;
-    }).catch(function () {
-      clearTimeout(stop);
-      return enCache().then(function (ok) {
-        if (!ok) {
-          S.frais = false;
-          setEtat('erreur');
-          render();
-        }
-        return ok;
-      });
-    });
-  }
-
   // --- assistant r1 (facultatif) ------------------------------------------
   // PluginMessageHandler envoie un texte a l assistant du r1 et renvoie sa reponse
   // par window.onPluginMessage. Hors du r1, la fonction refuse proprement.
@@ -311,18 +253,31 @@
     el.appuiLong = $('appui-long');
 
     // Molette.
-    window.addEventListener('scrollUp', function () { go(-1); });
-    window.addEventListener('scrollDown', function () { go(1); });
+    window.addEventListener('scrollUp', function () {
+      if (R1Verrou.occupe()) return;
+      go(-1);
+    });
+    window.addEventListener('scrollDown', function () {
+      if (R1Verrou.occupe()) return;
+      go(1);
+    });
 
     // Bouton lateral.
-    window.addEventListener('sideClick', function () { go(1); });
+    window.addEventListener('sideClick', function () {
+      if (R1Verrou.occupe()) return;
+      go(1);
+    });
 
     // Appuis longs envoyes par le r1.
-    window.addEventListener('longPressStart', debutAppuiLong);
+    window.addEventListener('longPressStart', function () {
+      if (R1Verrou.occupe()) return;
+      debutAppuiLong();
+    });
     window.addEventListener('longPressEnd', function () { finAppuiLong(false); });
 
     // Repli tactile / souris pour un appui long (bureau et tests).
     function pointerDown(ev) {
+      if (R1Verrou.occupe()) return;
       if (ev && ev.button !== undefined && ev.button !== 0) return;
       clearTimeout(minuteurLong);
       minuteurLong = setTimeout(function () {
@@ -343,12 +298,14 @@
 
     // Appui sur le corps : suivant.
     document.addEventListener('click', function () {
+      if (R1Verrou.occupe()) return;
       if (Date.now() < ignorerClicJusqua) return;
       go(1);
     });
 
     // Clavier de bureau.
     window.addEventListener('keydown', function (ev) {
+      if (R1Verrou.occupe()) return;
       var k = ev.key;
       if (k === 'ArrowDown' || k === 'ArrowRight' || k === ' ' || k === 'Spacebar' || k === 'Enter') {
         ev.preventDefault();
@@ -366,7 +323,7 @@
         render();
       } else if (k === 'r' || k === 'R') {
         ev.preventDefault();
-        charger();
+        R1Verrou.recharger();
       } else if (k === 'l' || k === 'L') {
         ev.preventDefault();
         debutAppuiLong();
@@ -376,26 +333,34 @@
 
     // Erreurs de script : etat lisible plutot que page figee.
     window.addEventListener('error', function () {
+      if (R1Verrou.occupe()) return;
       if (!S.items.length) { setEtat('erreur'); render(); }
       else if (el.etat) el.etat.textContent = 'erreur';
     });
     window.addEventListener('unhandledrejection', function () {
+      if (R1Verrou.occupe()) return;
       if (el.etat) el.etat.textContent = 'erreur';
     });
 
     setEtat('chargement');
     render();
 
-    // Position enregistree, puis cache, puis reseau.
+    // Position enregistree, puis code et donnees chiffrees.
     lire(CLE_POSITION).then(function (v) {
       var n = parseInt(v, 10);
       if (!isNaN(n) && n >= 0) S.i = n;
-      return enCache();
-    }).then(function (ok) {
-      if (ok) setEtat('pret');
-      return charger();
-    }).catch(function () {
-      return charger();
+    }).catch(function () {}).then(function () {
+      R1Verrou.demarrer({
+        prefixe: PREFIXE,
+        url: DATA_URL,
+        valider: function (j) { return !!(j && Array.isArray(j.items) && j.items.length); },
+        surDonnees: function (obj, infos) {
+          if (!appliquer(obj.items, obj.maj, infos.frais, infos.lu)) {
+            setEtat('erreur');
+            render();
+          }
+        }
+      });
     });
   }
 
@@ -412,7 +377,7 @@
       };
     },
     go: go,
-    charger: charger,
+    charger: function () { return R1Verrou.recharger(); },
     appuiLong: function () { debutAppuiLong(); finAppuiLong(false); }
   };
 
