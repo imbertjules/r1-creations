@@ -3,7 +3,7 @@
 
 Usage :
   python3 outils/nouvelle_creation.py mon-appli --titre "Mon appli" \
-      --description "Texte court sans apostrophe" [--version 0.1.0] [--date AAAA-MM-JJ]
+      --description "Texte court en français, avec accents et apostrophes" [--version 0.1.0] [--date AAAA-MM-JJ]
       [--couleur "#FE5000"] [--icone URL] [--sans-qr]
 
 Copie _template/ vers <id>/, remplace les valeurs, ajoute VERSION, CHANGELOG,
@@ -74,6 +74,7 @@ def main() -> int:
     )
 
     # Remplacements dans les fichiers du modele.
+    version_modele = (modele / "VERSION").read_text(encoding="utf-8").strip()
     for nom in ("index.html", "style.css", "app.js", "README.md"):
         f = cible / nom
         if not f.is_file():
@@ -84,8 +85,9 @@ def main() -> int:
             t = t.replace("'Mon appli'", json.dumps(a.titre, ensure_ascii=False))
         else:
             t = t.replace("Mon appli", a.titre)
-        t = t.replace("0.1.0", a.version)
+        t = t.replace(version_modele, a.version)
         t = t.replace("2026-12-15", a.date)
+        t = t.replace("Description courte en français, avec accents et apostrophes", a.description)
         t = t.replace("Description courte sans apostrophe", a.description)
         if nom == "README.md":
             t = re.sub(
@@ -93,7 +95,11 @@ def main() -> int:
                 "## Notes\n\nÀ compléter : fonctionnement, commandes, source des données.\n\n",
                 t, flags=re.S,
             )
-            t = t.replace("création r1 (modèle)", "création r1")
+            t = t.replace(" — création r1 (modèle)", " — création r1")
+            t = t.replace(
+                "Ce dossier est le modèle de départ d'une création r1 protégée par code. Le copier pour une\nnouvelle appli, sans modifier le modèle lui-même.",
+                "Création r1 issue du modèle `_template/`.",
+            )
             t = t.replace(
                 "Ce dossier est le modèle de départ d une création r1. Le copier pour une nouvelle appli,\nsans modifier le modèle lui-même.",
                 "Création r1 issue du modèle `_template/`.",

@@ -1,4 +1,4 @@
-# Mon appli — création r1 (modèle protégé par code)
+# Mon appli — création r1 (modèle)
 
 - **Version :** 0.2.0
 - **Date :** 2026-12-15
