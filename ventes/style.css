@@ -1,0 +1,229 @@
+:root {
+  --bg: #000000;
+  --text: #ffffff;
+  --dim: #9aa0a8;
+  --line: #232327;
+  --accent: #ff4612;
+  --ok: #7bd88f;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 240px;
+  height: 282px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+body {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+#ecran {
+  width: 240px;
+  height: 282px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 6px;
+  background: var(--bg);
+}
+
+#barre {
+  height: 3px;
+  margin: 0 -10px 4px;
+  background: var(--line);
+}
+
+#prog {
+  display: block;
+  height: 3px;
+  width: 33.3%;
+  background: var(--text);
+  transition: width 0.2s ease;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 16px;
+}
+
+#page {
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  padding: 2px 0;
+}
+
+#page[data-page="2"], #page[data-page="3"] { color: var(--text); }
+
+#pos {
+  font-size: 9px;
+  color: var(--dim);
+  letter-spacing: 0.08em;
+}
+
+#pos .sep { opacity: 0.5; padding: 0 1px; }
+
+main {
+  flex: 1;
+  position: relative;
+  padding-top: 6px;
+  overflow: hidden;
+}
+
+.vue { display: none; height: 100%; }
+.vue.on { display: block; }
+
+/* ---- page 1 ---- */
+
+.net {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+#net-v {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.dev {
+  font-size: 10px;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+}
+
+.compte {
+  font-size: 11px;
+  color: var(--text);
+  margin-top: 4px;
+  letter-spacing: 0.01em;
+}
+
+.regle {
+  height: 1px;
+  background: var(--line);
+  margin: 7px 0 6px;
+}
+
+.ligne {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 15px;
+}
+
+.lab {
+  color: var(--dim);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 8px;
+  flex: 0 0 46px;
+  padding-top: 2px;
+}
+
+.val {
+  text-align: right;
+  flex: 1;
+  color: var(--text);
+}
+
+.alerte {
+  margin-top: 6px;
+  font-size: 9px;
+  color: var(--accent);
+  letter-spacing: 0.03em;
+}
+
+/* ---- page 2 ---- */
+
+.genre {
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 3px;
+}
+
+h1 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+  max-height: 54px;
+  overflow: hidden;
+}
+
+.duo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 2px;
+}
+
+#d-ventes {
+  font-size: 12px;
+  color: var(--text);
+}
+
+#d-net {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.note {
+  font-size: 9px;
+  color: var(--dim);
+  line-height: 12px;
+  margin-top: 6px;
+}
+#o-detail-retours {
+  font-size: 8px;
+  line-height: 11px;
+  margin-top: 3px;
+}
+
+/* ---- pied ---- */
+
+footer {
+  height: 14px;
+  display: flex;
+  align-items: center;
+}
+
+#etat {
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+footer[data-off="1"] #etat { color: var(--accent); }
+footer[data-frais="0"] #etat { color: var(--accent); }
+
+#ecran[data-etat="vide"] .val { color: var(--dim); }

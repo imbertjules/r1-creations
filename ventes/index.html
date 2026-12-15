@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1.0, user-scalable=no">
+<title>Ventes</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="ecran" data-etat="chargement">
+  <div id="barre"><i id="prog"></i></div>
+
+  <header>
+    <button id="page" data-page="1" aria-label="Changer de page">totaux</button>
+    <span id="pos"><span id="n">1</span><span class="sep">/</span><span id="tot">3</span></span>
+  </header>
+
+  <main id="corps">
+    <!-- page 1 : les totaux d un coup -->
+    <section class="vue" data-vue="1">
+      <div class="net"><span id="net-v">--</span><span class="dev">euro</span></div>
+      <div id="compte" class="compte">lecture du relevé</div>
+      <div class="regle"></div>
+      <p class="ligne"><span class="lab">période</span><span id="periode" class="val">--</span></p>
+      <p class="ligne"><span class="lab">jours</span><span id="jours" class="val">--</span></p>
+      <p class="ligne"><span class="lab">sources</span><span id="sources" class="val">--</span></p>
+      <p class="ligne"><span class="lab">retours</span><span id="retours" class="val">--</span></p>
+      <p id="alerte" class="alerte" hidden></p>
+    </section>
+
+    <!-- page 2 : par source puis par produit -->
+    <section class="vue" data-vue="2">
+      <div class="genre" id="d-genre">source</div>
+      <h1 id="d-nom">lecture du relevé</h1>
+      <div class="regle"></div>
+      <div class="duo"><span id="d-ventes">--</span><span id="d-net">--</span></div>
+      <div class="note" id="d-note"></div>
+    </section>
+
+    <!-- page 3 : ou j en suis -->
+    <section class="vue" data-vue="3">
+      <p class="ligne"><span class="lab">mois</span><span id="o-mois" class="val">--</span></p>
+      <p class="ligne"><span class="lab">année</span><span id="o-annee" class="val">--</span></p>
+      <p class="ligne"><span class="lab">source</span><span id="o-source" class="val">--</span></p>
+      <p class="ligne"><span class="lab">avant</span><span id="o-avant" class="val">--</span></p>
+      <div class="regle"></div>
+      <p class="ligne"><span class="lab">retours</span><span id="o-retours" class="val">--</span></p>
+      <p id="o-detail-retours" class="note"></p>
+    </section>
+  </main>
+
+  <footer><span id="etat"></span></footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

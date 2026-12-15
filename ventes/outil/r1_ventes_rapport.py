@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""r1_ventes_rapport.py — construit le fichier de donnees de la carte r1 « ventes ».
+
+Ce que ce script fait, dans cet ordre :
+
+1. **Il lit la boite de Jules en IMAP (lecture seule)**, avec le mot de passe
+   d application fourni par `/opt/data/scripts/cred.sh` (seul point d acces au
+   secret ; la valeur reste en memoire, jamais sur disque ni dans `ps`). Il
+   cherche le courriel le plus recent « Your Sales Report Is Ready » envoye par
+   noreply@garmin.com. Ce courriel donne la **periode annoncee** par Garmin
+   (par exemple « from Nov 15, 2026 to Dec 15, 2026 ») et sa date. Il ne contient
+   aucun chiffre : les montants sont dans le tableau marchand, derriere une
+   connexion. Le script ne s y connecte jamais.
+2. **Il lit les exports CSV** du tableau marchand poses dans
+   `/opt/data/ventes/garmin/` (bouton « Export CSV » des documents Garmin) et
+   ne garde que les lignes dont la date de transaction tombe dans la periode
+   annoncee : deux periodes ne sont jamais melangees.
+3. **Il ecrit** `data.json` (ce que lit la carte) et `etat.md` (le meme contenu,
+   lisible par un humain, avec la source et la date de chaque chiffre).
+4. **En cas d echec** (aucun courriel lisible, aucun CSV exploitable, aucune
+   ligne dans la periode), il sort en code 2 **sans toucher** aux fichiers
+   existants : le dernier fichier valide reste en place.
+
+Ce qu il ne fait pas : aucune connexion au tableau marchand Garmin, aucun envoi,
+aucune ecriture dans la boite, aucun marquage lu.
+
+Usage :
+  r1_ventes_rapport.py                     # ecrit data.json et etat.md, puis affiche le resume
+  r1_ventes_rapport.py --publier           # idem, puis commit et push du depot r1-creations
+  r1_ventes_rapport.py --simuler           # n ecrit rien, affiche le resume
+  r1_ventes_rapport.py --sortie /chemin    # autre dossier de sortie (defaut : ventes/ du depot)
+
+Codes de sortie : 0 reussi ; 2 echec propre, rien n a ete ecrit.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import email
+import email.utils
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from email.header import decode_header, make_header
+from pathlib import Path
+
+CRED = Path(os.environ.get("CRED_SH") or "/opt/data/scripts/cred.sh")
+IMAP_HOTE = "imap.gmail.com"
+IMAP_DOSSIER = '"[Gmail]/Tous les messages"'
+EXPEDITEUR = "noreply@garmin.com"
+SUJET = "Your Sales Report Is Ready"
+
+DEFAUT_CSV = Path("/opt/data/ventes/garmin")
+DEFAUT_SORTIE = Path("/opt/data/workspace/r1-creations/ventes")
+PARIS = dt.timezone(dt.timedelta(hours=1))  # heure d hiver ; suffisant pour dater un releve
+
+#: En-tete des lignes de vente dans l export CSV de Garmin.
+ENTETE_VENTES = ("Transaction Date,Settlement Date,App ID,Title,Developer Name,"
+                 "Country of Sale,Developer Share")
+ENTETE_RETOURS = "App ID,Title,Number of Returns"
+
+#: Sources declarees par Jules, meme quand elles ne sont pas lisibles.
+#: « kisolpay » entendu a la voix = KiezelPay (plateforme de paiement Pebble).
+SOURCES_DECLAREES = [
+    {"id": "garmin", "nom": "Garmin", "motif": "Connect IQ"},
+    {"id": "kiezelpay", "nom": "KiezelPay", "motif": "Pebble"},
+]
+
+
+class Echec(Exception):
+    """Echec propre : rien n est ecrit, le dernier fichier valide reste."""
+
+
+# --- acces au secret ---------------------------------------------------------
+
+def mot_de_passe() -> str:
+    valeur = os.environ.get("COURRIELS_PASSWORD")
+    if valeur:
+        return valeur
+    try:
+        r = subprocess.run([str(CRED)], capture_output=True, text=True, timeout=180)
+    except OSError as e:
+        raise Echec(f"cred.sh illisible ({type(e).__name__})")
+    if r.returncode != 0 or not r.stdout.strip():
+        cause = (r.stderr or "").strip().splitlines()
+        raise Echec("mot de passe d application indisponible : "
+                    + (cause[-1][:160] if cause else f"cred.sh code {r.returncode}"))
+    return r.stdout.strip()
+
+
+# --- courriel Garmin ---------------------------------------------------------
+
+def _texte(part: email.message.Message) -> str:
+    brut = part.get_payload(decode=True) or b""
+    return brut.decode(part.get_content_charset() or "utf-8", "replace")
+
+
+def _sans_balises(html: str) -> str:
+    txt = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html, flags=re.S | re.I)
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    txt = txt.replace("&nbsp;", " ")
+    return re.sub(r"\s+", " ", txt)
+
+
+MOIS_FR = {1: "janvier", 2: "février", 3: "mars", 4: "avril", 5: "mai", 6: "juin",
+           7: "juillet", 8: "août", 9: "septembre", 10: "octobre", 11: "novembre",
+           12: "décembre"}
+MOIS = {m: i for i, m in enumerate(
+    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
+RE_PERIODE = re.compile(
+    r"from\s+([A-Z][a-z]{2})\s+(\d{1,2}),\s*(\d{4})\s+to\s+([A-Z][a-z]{2})\s+(\d{1,2}),\s*(\d{4})")
+
+
+def _date(mon: str, jour: str, an: str) -> dt.date:
+    if mon not in MOIS:
+        raise Echec(f"mot de mois inconnu dans le courriel Garmin : {mon}")
+    return dt.date(int(an), MOIS[mon], int(jour))
+
+
+def releve_garmin() -> dict:
+    """Dernier courriel « Your Sales Report Is Ready » : periode annoncee + date."""
+    import imaplib
+
+    M = imaplib.IMAP4_SSL(IMAP_HOTE, 993, timeout=60)
+    try:
+        M.login("imbertjules@gmail.com", mot_de_passe())
+    except imaplib.IMAP4.error as e:
+        raise Echec(f"connexion IMAP refusee ({str(e)[:120]})")
+    try:
+        M.select(IMAP_DOSSIER, readonly=True)
+        typ, data = M.search(None, "SUBJECT", '"%s"' % SUJET)
+        ids = (data[0] or b"").split() if typ == "OK" else []
+        if not ids:
+            raise Echec("aucun courriel Garmin de releve de ventes dans la boite")
+        for uid in reversed(ids):
+            typ, d = M.fetch(uid, "(BODY.PEEK[])")
+            if typ != "OK":
+                continue
+            brut = b"".join(x[1] for x in d if isinstance(x, tuple))
+            if not brut:
+                continue
+            msg = email.message_from_bytes(brut)
+            expediteur = str(msg.get("From", "")).lower()
+            if EXPEDITEUR not in expediteur:
+                continue
+            corps = ""
+            for part in msg.walk():
+                if part.get_content_type() == "text/html":
+                    corps += _sans_balises(_texte(part))
+                elif part.get_content_type() == "text/plain":
+                    corps += " " + _texte(part)
+            m = RE_PERIODE.search(corps)
+            if not m:
+                continue
+            debut, fin = _date(*m.group(1, 2, 3)), _date(*m.group(4, 5, 6))
+            quand = email.utils.parsedate_to_datetime(msg.get("Date")) if msg.get("Date") else None
+            if quand is not None:
+                quand = quand.astimezone(PARIS)
+            return {
+                "sujet": str(make_header(decode_header(msg.get("Subject", "")))),
+                "recu": quand.isoformat() if quand else None,
+                "date": debut.isoformat(),
+                "fin": fin.isoformat(),
+            }
+        raise Echec("courriels de releve Garmin trouves, mais aucun avec une periode lisible")
+    finally:
+        try:
+            M.logout()
+        except Exception:
+            pass
+
+
+def courriels_kiezelpay() -> int:
+    """Nombre de courriels KiezelPay dans la boite (mesure, pas supposition)."""
+    import imaplib
+
+    M = imaplib.IMAP4_SSL(IMAP_HOTE, 993, timeout=60)
+    try:
+        M.login("imbertjules@gmail.com", mot_de_passe())
+    except imaplib.IMAP4.error:
+        return -1
+    try:
+        M.select(IMAP_DOSSIER, readonly=True)
+        typ, data = M.search(None, "X-GM-RAW", '"kiezelpay"')
+        return len((data[0] or b"").split()) if typ == "OK" else -1
+    finally:
+        try:
+            M.logout()
+        except Exception:
+            pass
+
+
+# --- exports CSV -------------------------------------------------------------
+
+def lire_export(chemin: Path) -> dict:
+    """Un export Garmin -> ventes, retours et couverture lue."""
+    lignes = chemin.read_text(encoding="utf-8-sig").splitlines()
+    i = next((k for k, l in enumerate(lignes) if l.startswith(ENTETE_VENTES)), None)
+    if i is None:
+        raise Echec(f"{chemin.name} : en-tete de ventes introuvable")
+    ventes = []
+    k = i + 1
+    while k < len(lignes) and lignes[k].strip() and not lignes[k].startswith(ENTETE_RETOURS):
+        k += 1
+    lecteur = csv.DictReader([lignes[i]] + lignes[i + 1:k])
+    for r in lecteur:
+        try:
+            net = float(r["Developer Share"])
+        except (TypeError, ValueError):
+            continue
+        jour = (r.get("Transaction Date") or "")[:10]
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", jour):
+            continue
+        ventes.append({
+            "jour": jour,
+            "titre": (r.get("Title") or "").strip(),
+            "net": net,
+            "devise": (r.get("Share Currency") or "EUR").strip(),
+            "pays": (r.get("Country of Sale") or "").strip(),
+        })
+    retours = []
+    j = next((n for n, l in enumerate(lignes) if l.startswith(ENTETE_RETOURS)), None)
+    if j is not None:
+        for r in csv.DictReader(lignes[j:j + 200]):
+            try:
+                n = int((r.get("Number of Returns") or "0").strip())
+            except ValueError:
+                n = 0
+            if n > 0:
+                retours.append({"titre": (r.get("Title") or "").strip(), "n": n})
+    return {"fichier": chemin.name, "ventes": ventes, "retours": retours,
+            "couvert_de": min((v["jour"] for v in ventes), default=None),
+            "couvert_a": max((v["jour"] for v in ventes), default=None)}
+
+
+def lire_exports(dossier: Path) -> list:
+    if not dossier.is_dir():
+        raise Echec(f"dossier des exports introuvable : {dossier}")
+    exports = []
+    for p in sorted(dossier.glob("*.csv")):
+        try:
+            exports.append(lire_export(p))
+        except Echec:
+            continue
+    if not exports:
+        raise Echec(f"aucun export CSV exploitable dans {dossier}")
+    return exports
+
+
+# --- construction ------------------------------------------------------------
+
+def arrondi(x: float) -> float:
+    return round(x + 0.0, 2)
+
+
+def construire(exports: list, releve: dict, kiezel: int) -> dict:
+    debut = dt.date.fromisoformat(releve["date"])
+    fin = dt.date.fromisoformat(releve["fin"])
+
+    # Un seul releve a la fois : l export le plus recent, jamais deux melanges.
+    principal = max(exports, key=lambda e: (e["couvert_a"] or "", e["couvert_de"] or ""))
+    exports = [principal]
+    retenues, retours = [], {}
+    for v in principal["ventes"]:
+        j = dt.date.fromisoformat(v["jour"])
+        if debut <= j <= fin:
+            retenues.append(v)
+    if principal["couvert_a"] and dt.date.fromisoformat(principal["couvert_a"]) >= fin - dt.timedelta(days=7):
+        for r in principal["retours"]:
+            retours[r["titre"]] = max(retours.get(r["titre"], 0), r["n"])
+    if not retenues:
+        raise Echec(f"aucune vente du {debut} au {fin} dans les exports disponibles")
+
+    net = arrondi(sum(v["net"] for v in retenues))
+    jours = (fin - debut).days + 1
+    premier, dernier = min(v["jour"] for v in retenues), max(v["jour"] for v in retenues)
+
+    par_produit = {}
+    for v in retenues:
+        p = par_produit.setdefault(v["titre"], {"nom": v["titre"], "ventes": 0, "net": 0.0,
+                                               "source": "Garmin"})
+        p["ventes"] += 1
+        p["net"] += v["net"]
+    produits = sorted(par_produit.values(), key=lambda p: (-p["ventes"], -p["net"], p["nom"]))
+    for p in produits:
+        p["net"] = arrondi(p["net"])
+
+    par_mois = {}
+    for v in retenues:
+        par_mois[v["jour"][:7]] = par_mois.get(v["jour"][:7], 0) + v["net"]
+    mois_courant = max(par_mois) if par_mois else dernier[:7]
+    ventes_mois = [v for v in retenues if v["jour"][:7] == mois_courant]
+    annee = fin.year
+    ventes_annee = [v for v in retenues if v["jour"][:4] == str(annee)]
+
+    # Periode precedente de meme duree, seulement si un export la couvre.
+    pdebut, pfin = debut - dt.timedelta(days=jours), debut - dt.timedelta(days=1)
+    couvert = any(e["couvert_de"] and dt.date.fromisoformat(e["couvert_de"]) <= pdebut
+                  for e in exports)
+    precedentes = [v for e in exports for v in e["ventes"]
+                   if pdebut <= dt.date.fromisoformat(v["jour"]) <= pfin]
+    tendance = {
+        "de": pdebut.isoformat(), "a": pfin.isoformat(),
+        "ventes": len(precedentes) if couvert else None,
+        "net": arrondi(sum(v["net"] for v in precedentes)) if couvert else None,
+        "lisible": couvert,
+    }
+
+    retours_liste = [{"nom": t, "n": n} for t, n in sorted(retours.items(), key=lambda x: -x[1])]
+    nb_retours = sum(r["n"] for r in retours_liste)
+
+    alertes = []
+    if kiezel != 0:
+        alertes.append("KiezelPay non lu")
+    if (dt.date.today() - fin).days > 2:
+        alertes.append("releve ancien")
+
+    return {
+        "v": 1,
+        "maj": dt.datetime.now(PARIS).replace(microsecond=0).isoformat(),
+        "releve": {"date": releve["date"], "fin": releve["fin"],
+                   "recu": releve["recu"], "source": "courriel Garmin"},
+        "periode": {"debut": releve["date"], "fin": releve["fin"], "jours": jours,
+                    "premier": premier, "dernier": dernier,
+                    "jours_couverts": (dt.date.fromisoformat(dernier)
+                                       - dt.date.fromisoformat(premier)).days + 1},
+        "totaux": {"ventes": len(retenues), "net": net, "devise": "EUR", "retours": nb_retours},
+        "sources": [{"id": "garmin", "nom": "Garmin", "etat": "lu",
+                     "ventes": len(retenues), "net": net, "retours": nb_retours,
+                     "fichiers": sorted({e["fichier"] for e in exports})}],
+        "non_lues": ([{"id": "kiezelpay", "nom": "KiezelPay",
+                       "raison": "aucun courriel de vente ; tableau derrière une connexion"}]
+                     if kiezel != 0 else []),
+        "produits": produits,
+        "retours": retours_liste,
+        "ou": {
+            "mois": {"libelle": MOIS_FR.get(int(mois_courant[5:7]), mois_courant),
+                     "ventes": len(ventes_mois),
+                     "net": arrondi(sum(v["net"] for v in ventes_mois))},
+            "annee": {"libelle": str(annee), "ventes": len(ventes_annee),
+                      "net": arrondi(sum(v["net"] for v in ventes_annee))},
+            "meilleure_source": "Garmin",
+            "tendance": tendance,
+        },
+        "alertes": alertes,
+    }
+
+
+def etat_markdown(d: dict, releve: dict, exports: list) -> str:
+    p, t = d["periode"], d["totaux"]
+    l = []
+    l.append("# Relevé des ventes de la carte r1\n")
+    l.append(f"Écrit le {d['maj'][:16].replace('T', ' ')} (heure de Paris).\n")
+    l.append("## Période\n")
+    l.append(f"- Annoncée par Garmin (courriel du {releve['date']} au {releve['fin']}, "
+             f"reçu le {(releve['recu'] or '')[:16].replace('T', ' ')}) : "
+             f"**du {p['debut']} au {p['fin']}**, soit {p['jours']} jours.")
+    l.append(f"- Ventes réellement présentes dans ces bornes : **du {p['premier']} au "
+             f"{p['dernier']}**, soit {p['jours_couverts']} jours.")
+    l.append("- Aucune ligne hors de ces bornes n est comptée : deux périodes ne sont jamais mélangées.\n")
+    l.append("## Totaux\n")
+    l.append(f"- **{t['ventes']} ventes**, **{t['net']:.2f} EUR** de part développeur (net encaissé).")
+    l.append(f"- **{t['retours']} retours** signalés par Garmin.\n")
+    l.append("## Par source\n")
+    for s in d["sources"]:
+        l.append(f"- **{s['nom']}** : {s['ventes']} ventes, {s['net']:.2f} EUR, "
+                 f"{s['retours']} retours — lu dans {', '.join(s['fichiers'])}.")
+    for s in d["non_lues"]:
+        l.append(f"- **{s['nom']}** : non lu — {s['raison']}.")
+    l.append("")
+    l.append("## Par produit\n")
+    l.append("| Ventes | Net (EUR) | Produit |")
+    l.append("|---:|---:|---|")
+    for x in d["produits"]:
+        l.append(f"| {x['ventes']} | {x['net']:.2f} | {x['nom']} |")
+    l.append("")
+    if d["retours"]:
+        l.append("## Retours\n")
+        for r in d["retours"]:
+            l.append(f"- {r['n']} x {r['nom']}")
+        l.append("")
+    o = d["ou"]
+    l.append("## Où j en suis\n")
+    l.append(f"- Mois {o['mois']['libelle']} : {o['mois']['ventes']} ventes, {o['mois']['net']:.2f} EUR.")
+    l.append(f"- Année {o['annee']['libelle']} : {o['annee']['ventes']} ventes, {o['annee']['net']:.2f} EUR.")
+    l.append(f"- Meilleure source : {o['meilleure_source']}.")
+    tn = o["tendance"]
+    if tn["lisible"]:
+        l.append(f"- Période précédente ({tn['de']} au {tn['a']}) : {tn['ventes']} ventes, "
+                 f"{tn['net']:.2f} EUR.")
+    else:
+        l.append(f"- Période précédente ({tn['de']} au {tn['a']}) : pas de données, "
+                 "aucun export ne la couvre.")
+    l.append("")
+    l.append("## D où vient chaque chiffre\n")
+    for e in exports:
+        l.append(f"- `{e['fichier']}` : {len(e['ventes'])} ventes, du {e['couvert_de']} "
+                 f"au {e['couvert_a']}, export CSV du tableau marchand Garmin.")
+    l.append("- Periode annoncee : courriel Garmin « Your Sales Report Is Ready ».")
+    l.append("- KiezelPay : aucun courriel de vente dans la boîte ; le tableau demande une "
+             "connexion, donc non lu.")
+    l.append("- Le tableau marchand Garmin n est pas ouvert par ce script : quand un nouvel "
+             "export CSV est déposé dans `/opt/data/ventes/garmin/`, le prochain passage "
+             "le prend.")
+    l.append("")
+    return "\n".join(l) + "\n"
+
+
+def ecrire_atomique(chemin: Path, contenu: str) -> None:
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(chemin.parent), prefix=chemin.name, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(contenu)
+        os.replace(tmp, chemin)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def publier(dossier: Path) -> None:
+    def git(*a) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(dossier.parent), *a],
+                              capture_output=True, text=True, timeout=120)
+
+    git("add", "ventes")
+    r = git("commit", "-m", "ventes: releve du " + dt.date.today().isoformat())
+    if r.returncode != 0 and "nothing to commit" not in (r.stdout + r.stderr):
+        raise Echec("commit refuse : " + (r.stderr or r.stdout).strip()[:160])
+    p = git("push", "origin", "HEAD:main")
+    if p.returncode != 0:
+        raise Echec("push refuse : " + (p.stderr or p.stdout).strip()[:160])
+
+
+def resume(d: dict) -> str:
+    p, t = d["periode"], d["totaux"]
+    return (f"{t['ventes']} ventes, {t['net']:.2f} EUR du {p['debut']} au {p['fin']} "
+            f"({p['jours']} j annonces, ventes du {p['premier']} au {p['dernier']}), "
+            f"{t['retours']} retours, {len(d['produits'])} produits")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Releve des ventes pour la carte r1")
+    ap.add_argument("--csv", default=str(DEFAUT_CSV), help="dossier des exports CSV Garmin")
+    ap.add_argument("--sortie", default=str(DEFAUT_SORTIE), help="dossier de data.json et etat.md")
+    ap.add_argument("--publier", action="store_true", help="commit et push apres ecriture")
+    ap.add_argument("--simuler", action="store_true", help="n ecrit rien")
+    a = ap.parse_args()
+
+    try:
+        exports = lire_exports(Path(a.csv))
+        releve = releve_garmin()
+        kiezel = courriels_kiezelpay()
+        d = construire(exports, releve, kiezel)
+    except Echec as e:
+        print(f"echec : {e}", file=sys.stderr)
+        print("rien n a ete ecrit, le dernier fichier valide reste en place", file=sys.stderr)
+        return 2
+
+    print(resume(d))
+    if a.simuler:
+        return 0
+    sortie = Path(a.sortie)
+    ecrire_atomique(sortie / "data.json", json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+    ecrire_atomique(sortie / "etat.md", etat_markdown(d, releve, exports))
+    print(f"ecrit : {sortie/'data.json'} et {sortie/'etat.md'}")
+    if a.publier:
+        try:
+            publier(sortie)
+            print("publie : commit et push sur main")
+        except Echec as e:
+            print(f"publication incomplete : {e}", file=sys.stderr)
+            return 3
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
