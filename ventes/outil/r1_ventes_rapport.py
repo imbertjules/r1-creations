@@ -55,6 +55,7 @@ EXPEDITEUR = "noreply@garmin.com"
 SUJET = "Your Sales Report Is Ready"
 
 DEFAUT_CSV = Path("/opt/data/ventes/garmin")
+DEFAUT_KIEZELPAY = Path("/opt/data/ventes/kiezelpay")
 DEFAUT_SORTIE = Path("/opt/data/workspace/r1-creations/ventes")
 PARIS = dt.timezone(dt.timedelta(hours=1))  # heure d hiver ; suffisant pour dater un releve
 
@@ -251,13 +252,43 @@ def lire_exports(dossier: Path) -> list:
     return exports
 
 
+def lire_kiezelpay(dossier: Path):
+    """Dernier releve JSON de l API marchand KiezelPay (pose dans le dossier)."""
+    if not dossier.is_dir():
+        return None
+    fichiers = sorted(dossier.glob("*.json"), key=lambda p: p.name)
+    if not fichiers:
+        return None
+    chemin = fichiers[-1]
+    try:
+        doc = json.loads(chemin.read_text(encoding="utf-8"))
+        taux = float(doc["taux_eur"])
+        achats = []
+        for a in doc.get("achats") or []:
+            if a.get("statut") != "Success" or a.get("rembourse"):
+                continue
+            achats.append({
+                "jour": str(a["date"])[:10],
+                "produit": str(a["produit"]),
+                "net_usd": float(a["net_usd"]),
+            })
+        if not achats:
+            return None
+        return {"fichier": chemin.name, "lu": doc.get("lu"), "taux_eur": taux,
+                "taux_source": doc.get("taux_source") or "", "achats": achats,
+                "essais_actifs": (doc.get("totaux_usd") or {}).get("essais_actifs"),
+                "solde_usd": (doc.get("totaux_usd") or {}).get("solde")}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 # --- construction ------------------------------------------------------------
 
 def arrondi(x: float) -> float:
     return round(x + 0.0, 2)
 
 
-def construire(exports: list, releve: dict, kiezel: int) -> dict:
+def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None) -> dict:
     debut = dt.date.fromisoformat(releve["date"])
     fin = dt.date.fromisoformat(releve["fin"])
 
@@ -275,9 +306,21 @@ def construire(exports: list, releve: dict, kiezel: int) -> dict:
     if not retenues:
         raise Echec(f"aucune vente du {debut} au {fin} dans les exports disponibles")
 
-    net = arrondi(sum(v["net"] for v in retenues))
+    # KiezelPay : achats reussis et non rembourses dans la meme periode, en USD,
+    # convertis en EUR au taux BCE note dans le releve.
+    kp_retenues = []
+    if kp:
+        for a in kp["achats"]:
+            j = dt.date.fromisoformat(a["jour"])
+            if debut <= j <= fin:
+                kp_retenues.append(a)
+    taux = kp["taux_eur"] if kp else 0.0
+    net_garmin = arrondi(sum(v["net"] for v in retenues))
+    net_kp = arrondi(sum(a["net_usd"] for a in kp_retenues) * taux) if kp_retenues else 0.0
+    net = arrondi(net_garmin + net_kp)
     jours = (fin - debut).days + 1
-    premier, dernier = min(v["jour"] for v in retenues), max(v["jour"] for v in retenues)
+    tous_jours = [v["jour"] for v in retenues] + [a["jour"] for a in kp_retenues]
+    premier, dernier = min(tous_jours), max(tous_jours)
 
     par_produit = {}
     for v in retenues:
@@ -285,17 +328,24 @@ def construire(exports: list, releve: dict, kiezel: int) -> dict:
                                                "source": "Garmin"})
         p["ventes"] += 1
         p["net"] += v["net"]
+    for a in kp_retenues:
+        p = par_produit.setdefault(a["produit"], {"nom": a["produit"], "ventes": 0, "net": 0.0,
+                                                  "source": "KiezelPay"})
+        p["ventes"] += 1
+        p["net"] += a["net_usd"] * taux
     produits = sorted(par_produit.values(), key=lambda p: (-p["ventes"], -p["net"], p["nom"]))
     for p in produits:
         p["net"] = arrondi(p["net"])
 
+    lignes = [{"jour": v["jour"], "net": v["net"]} for v in retenues]
+    lignes += [{"jour": a["jour"], "net": a["net_usd"] * taux} for a in kp_retenues]
     par_mois = {}
-    for v in retenues:
-        par_mois[v["jour"][:7]] = par_mois.get(v["jour"][:7], 0) + v["net"]
+    for v in lignes:
+        par_mois[v["jour"][:7]] = par_mois.get(v["jour"][:7], 0.0) + v["net"]
     mois_courant = max(par_mois) if par_mois else dernier[:7]
-    ventes_mois = [v for v in retenues if v["jour"][:7] == mois_courant]
+    ventes_mois = [v for v in lignes if v["jour"][:7] == mois_courant]
     annee = fin.year
-    ventes_annee = [v for v in retenues if v["jour"][:4] == str(annee)]
+    ventes_annee = [v for v in lignes if v["jour"][:4] == str(annee)]
 
     # Periode precedente de meme duree, seulement si un export la couvre.
     pdebut, pfin = debut - dt.timedelta(days=jours), debut - dt.timedelta(days=1)
@@ -313,15 +363,34 @@ def construire(exports: list, releve: dict, kiezel: int) -> dict:
     retours_liste = [{"nom": t, "n": n} for t, n in sorted(retours.items(), key=lambda x: -x[1])]
     nb_retours = sum(r["n"] for r in retours_liste)
 
+    sources = [{"id": "garmin", "nom": "Garmin", "etat": "lu",
+                "ventes": len(retenues), "net": net_garmin, "retours": nb_retours,
+                "fichiers": sorted({e["fichier"] for e in exports})}]
+    if kp is not None:
+        sources.append({
+            "id": "kiezelpay", "nom": "KiezelPay", "etat": "lu",
+            "ventes": len(kp_retenues), "net": net_kp, "retours": 0,
+            "fichiers": [kp["fichier"]],
+            "devise_source": "USD",
+            "net_source": arrondi(sum(a["net_usd"] for a in kp_retenues)),
+            "taux_eur": taux,
+            "taux_source": kp.get("taux_source") or "",
+        })
+    non_lues = ([] if kp is not None else
+                [{"id": "kiezelpay", "nom": "KiezelPay",
+                  "raison": "aucun releve KiezelPay depose ; tableau derriere une connexion"}])
+
     alertes = []
-    if kiezel != 0:
+    if kp is None:
         alertes.append("KiezelPay non lu")
     if (fin - dt.date.fromisoformat(dernier)).days > 1:
         alertes.append("dernière vente le " + dernier[8:10] + "/" + dernier[5:7])
     if (dt.date.today() - fin).days > 2:
         alertes.append("releve ancien")
 
-    return {
+    meilleure = max(sources, key=lambda x: (x["net"], x["ventes"]))["nom"]
+
+    d = {
         "v": 1,
         "maj": dt.datetime.now(PARIS).replace(microsecond=0).isoformat(),
         "releve": {"date": releve["date"], "fin": releve["fin"],
@@ -330,13 +399,10 @@ def construire(exports: list, releve: dict, kiezel: int) -> dict:
                     "premier": premier, "dernier": dernier,
                     "jours_couverts": (dt.date.fromisoformat(dernier)
                                        - dt.date.fromisoformat(premier)).days + 1},
-        "totaux": {"ventes": len(retenues), "net": net, "devise": "EUR", "retours": nb_retours},
-        "sources": [{"id": "garmin", "nom": "Garmin", "etat": "lu",
-                     "ventes": len(retenues), "net": net, "retours": nb_retours,
-                     "fichiers": sorted({e["fichier"] for e in exports})}],
-        "non_lues": ([{"id": "kiezelpay", "nom": "KiezelPay",
-                       "raison": "aucun courriel de vente ; tableau derrière une connexion"}]
-                     if kiezel != 0 else []),
+        "totaux": {"ventes": len(retenues) + len(kp_retenues), "net": net,
+                   "devise": "EUR", "retours": nb_retours},
+        "sources": sources,
+        "non_lues": non_lues,
         "produits": produits,
         "retours": retours_liste,
         "ou": {
@@ -345,14 +411,18 @@ def construire(exports: list, releve: dict, kiezel: int) -> dict:
                      "net": arrondi(sum(v["net"] for v in ventes_mois))},
             "annee": {"libelle": str(annee), "ventes": len(ventes_annee),
                       "net": arrondi(sum(v["net"] for v in ventes_annee))},
-            "meilleure_source": "Garmin",
+            "meilleure_source": meilleure,
             "tendance": tendance,
         },
         "alertes": alertes,
     }
+    if kp is not None:
+        d["change"] = {"USD_EUR": taux, "source": kp.get("taux_source") or "",
+                       "lu": kp.get("lu")}
+    return d
 
 
-def etat_markdown(d: dict, releve: dict, exports: list) -> str:
+def etat_markdown(d: dict, releve: dict, exports: list, kp: dict | None = None) -> str:
     p, t = d["periode"], d["totaux"]
     l = []
     l.append("# Relevé des ventes de la carte r1\n")
@@ -369,8 +439,14 @@ def etat_markdown(d: dict, releve: dict, exports: list) -> str:
     l.append(f"- **{t['retours']} retours** signalés par Garmin.\n")
     l.append("## Par source\n")
     for s in d["sources"]:
-        l.append(f"- **{s['nom']}** : {s['ventes']} ventes, {s['net']:.2f} EUR, "
-                 f"{s['retours']} retours — lu dans {', '.join(s['fichiers'])}.")
+        if s["id"] == "kiezelpay":
+            l.append(f"- **{s['nom']}** : {s['ventes']} ventes, {s['net']:.2f} EUR "
+                     f"({s['net_source']:.2f} USD au taux de {s['taux_eur']:.5f} EUR par USD), "
+                     f"{s['retours']} retours — lu par l API marchand KiezelPay "
+                     f"({s['fichiers'][0]}).")
+        else:
+            l.append(f"- **{s['nom']}** : {s['ventes']} ventes, {s['net']:.2f} EUR, "
+                     f"{s['retours']} retours — lu dans {', '.join(s['fichiers'])}.")
     for s in d["non_lues"]:
         l.append(f"- **{s['nom']}** : non lu — {s['raison']}.")
     l.append("")
@@ -380,6 +456,8 @@ def etat_markdown(d: dict, releve: dict, exports: list) -> str:
     for x in d["produits"]:
         l.append(f"| {x['ventes']} | {x['net']:.2f} | {x['nom']} |")
     l.append("")
+    if kp is not None:
+        l.append("Les produits KiezelPay sont convertis en EUR au taux BCE indiqué ci-dessus.\n")
     if d["retours"]:
         l.append("## Retours\n")
         for r in d["retours"]:
@@ -403,11 +481,19 @@ def etat_markdown(d: dict, releve: dict, exports: list) -> str:
         l.append(f"- `{e['fichier']}` : {len(e['ventes'])} ventes, du {e['couvert_de']} "
                  f"au {e['couvert_a']}, export CSV du tableau marchand Garmin.")
     l.append("- Periode annoncee : courriel Garmin « Your Sales Report Is Ready ».")
-    l.append("- KiezelPay : aucun courriel de vente dans la boîte ; le tableau demande une "
-             "connexion, donc non lu.")
+    if kp is not None:
+        l.append(f"- KiezelPay : API marchand `/history` (successOnly=false), {len(kp['achats'])} achats "
+                 f"réussis du {min(a['jour'] for a in kp['achats'])} au {max(a['jour'] for a in kp['achats'])}, "
+                 f"relevé `{kp['fichier']}` du {(kp.get('lu') or '')[:16].replace('T', ' ')}. "
+                 f"Taux : {kp.get('taux_source')}. "
+                 f"Essais actifs ({kp.get('essais_actifs')}) non comptés ; solde KiezelPay "
+                 f"{kp.get('solde_usd')} USD.")
+    else:
+        l.append("- KiezelPay : aucun relevé déposé dans `/opt/data/ventes/kiezelpay/`, donc non lu.")
     l.append("- Le tableau marchand Garmin n est pas ouvert par ce script : quand un nouvel "
              "export CSV est déposé dans `/opt/data/ventes/garmin/`, le prochain passage "
-             "le prend.")
+             "le prend. De même, un relevé KiezelPay déposé dans `/opt/data/ventes/kiezelpay/` "
+             "est pris au passage suivant.")
     l.append("")
     return "\n".join(l) + "\n"
 
@@ -443,14 +529,16 @@ def publier(dossier: Path) -> None:
 
 def resume(d: dict) -> str:
     p, t = d["periode"], d["totaux"]
+    srcs = ", ".join(f"{s['nom']} {s['ventes']}" for s in d["sources"])
     return (f"{t['ventes']} ventes, {t['net']:.2f} EUR du {p['debut']} au {p['fin']} "
             f"({p['jours']} j annonces, ventes du {p['premier']} au {p['dernier']}), "
-            f"{t['retours']} retours, {len(d['produits'])} produits")
+            f"{t['retours']} retours, {len(d['produits'])} produits ({srcs})")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Releve des ventes pour la carte r1")
     ap.add_argument("--csv", default=str(DEFAUT_CSV), help="dossier des exports CSV Garmin")
+    ap.add_argument("--kiezelpay", default=str(DEFAUT_KIEZELPAY), help="dossier des releves JSON KiezelPay")
     ap.add_argument("--sortie", default=str(DEFAUT_SORTIE), help="dossier de data.json et etat.md")
     ap.add_argument("--publier", action="store_true", help="commit et push apres ecriture")
     ap.add_argument("--simuler", action="store_true", help="n ecrit rien")
@@ -460,7 +548,8 @@ def main() -> int:
         exports = lire_exports(Path(a.csv))
         releve = releve_garmin()
         kiezel = courriels_kiezelpay()
-        d = construire(exports, releve, kiezel)
+        kp = lire_kiezelpay(Path(a.kiezelpay))
+        d = construire(exports, releve, kiezel, kp)
     except Echec as e:
         print(f"echec : {e}", file=sys.stderr)
         print("rien n a ete ecrit, le dernier fichier valide reste en place", file=sys.stderr)
@@ -471,7 +560,7 @@ def main() -> int:
         return 0
     sortie = Path(a.sortie)
     ecrire_atomique(sortie / "data.json", json.dumps(d, ensure_ascii=False, indent=1) + "\n")
-    ecrire_atomique(sortie / "etat.md", etat_markdown(d, releve, exports))
+    ecrire_atomique(sortie / "etat.md", etat_markdown(d, releve, exports, kp))
     print(f"ecrit : {sortie/'data.json'} et {sortie/'etat.md'}")
     if a.publier:
         try:
