@@ -1,0 +1,55 @@
+# Album — création r1
+
+- **Version :** 1.0.0
+- **Date :** 2026-12-15
+- **Adresse :** https://imbertjules.github.io/r1-creations/album/
+- **Source :** `album/index.html`, `album/style.css`, `album/app.js`, `album/data.json`, `album/images/`, `album/creation.json`, `album/VERSION`
+- **QR :** `qr/album.html` (page plein écran) — contenu JSON dans `qr/album.json`
+
+## Ce que fait la carte
+
+Une image à la fois, plein écran 240 × 282 : compteur en haut (`01/09`), titre court en
+surimpression en bas. La liste vient de `album/data.json`, lu à chaque ouverture : mettre ce
+fichier à jour suffit, rien à réinstaller sur le r1.
+
+La suivante et la précédente sont préchargées ; les images ne vont pas dans `creationStorage`
+(seule la liste, environ 900 octets, y est gardée). Les images passent par le cache HTTP et
+le paramètre `v` de `data.json` permet de forcer leur renouvellement.
+
+## Commandes
+
+- Molette haut / bas : image précédente / suivante.
+- Bouton latéral ou appui sur le corps : image suivante.
+- Appui à gauche (premiers 72 px) : image précédente.
+- Clavier (test bureau) : flèches gauche / droite / haut / bas, Espace.
+
+## Ajouter une image
+
+1. Déposer le fichier dans `album/images/` (240 × 282, WebP ou PNG, quelques dizaines de Ko).
+2. Ajouter une entrée dans le tableau `images` de `album/data.json`, dans l ordre voulu :
+   `{ "fichier": "images/mon-image.webp", "titre": "Titre court" }`.
+3. Pousser sur `main`. La carte relit `data.json` à la prochaine ouverture.
+4. Si un fichier est remplacé sans changer son nom, changer `v` dans `data.json` (par exemple la
+   date) pour forcer le cache du navigateur.
+
+## États couverts
+
+Chargement de la liste, chargement d une image, image indisponible (la molette continue vers
+les autres), liste indisponible avec réessai au toucher, liste vide, hors ligne avec la
+dernière liste en cache.
+
+## Images de départ
+
+Les 9 images viennent du dépôt public `imbertjules/voxwrist` (icônes et captures de boutique
+publiées sur https://imbertjules.github.io/voxwrist/) : 2 icônes et 7 captures, recadrées à
+240 × 282 et converties en WebP (4 à 13 Ko chacune, 79 Ko au total). Aucune photo privée.
+
+## Forme
+
+Textes affichés sans apostrophe ni forme élidée ; accents permis. Taille fixe 240 × 282 px.
+Source complète dans ce dossier ; aucune dépendance externe, aucun backend.
+
+## Versionnage
+
+Tag git : `album-v1.0.0`. L historique détaillé est dans `CHANGELOG.md`. Pour retrouver une
+version antérieure : `git checkout album-vX.Y.Z -- album/`.

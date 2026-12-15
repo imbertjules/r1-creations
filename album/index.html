@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1.0, user-scalable=no">
+<title>Album</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="ecran" data-etat="chargement" data-version="1.0.0">
+  <div id="prog"><i id="prog-i"></i></div>
+
+  <img id="photo" alt="" draggable="false">
+
+  <header id="haut">
+    <span id="pos"><span id="n">--</span><span class="sep">/</span><span id="tot">--</span></span>
+    <span id="mode"></span>
+  </header>
+
+  <div id="bas"><span id="titre">Album</span></div>
+
+  <div id="voile">
+    <div id="rond" aria-hidden="true"></div>
+    <p id="voile-titre">chargement</p>
+    <p id="voile-note">lecture de la liste</p>
+    <p id="voile-aide"></p>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

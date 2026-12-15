@@ -1,0 +1,42 @@
+{
+  "maj": "2026-12-15T21:05:00+01:00",
+  "v": "2026-12-15",
+  "images": [
+    {
+      "fichier": "images/ask-icone.webp",
+      "titre": "Ask, icône"
+    },
+    {
+      "fichier": "images/ask-accueil.webp",
+      "titre": "Ask, accueil"
+    },
+    {
+      "fichier": "images/ask-briefing.webp",
+      "titre": "Ask, briefing"
+    },
+    {
+      "fichier": "images/ask-ecoute.webp",
+      "titre": "Ask, écoute"
+    },
+    {
+      "fichier": "images/ask-reponse.webp",
+      "titre": "Ask, réponse"
+    },
+    {
+      "fichier": "images/notes-icone.webp",
+      "titre": "Notes, icône"
+    },
+    {
+      "fichier": "images/notes-pret.webp",
+      "titre": "Notes, prêt"
+    },
+    {
+      "fichier": "images/notes-enregistrement.webp",
+      "titre": "Notes, enregistrement"
+    },
+    {
+      "fichier": "images/notes-envoye.webp",
+      "titre": "Notes, envoyé"
+    }
+  ]
+}
