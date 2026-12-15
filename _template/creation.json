@@ -1,0 +1,10 @@
+{
+  "id": "mon-appli",
+  "title": "Mon appli",
+  "url": "https://imbertjules.github.io/r1-creations/mon-appli/",
+  "description": "Description courte sans apostrophe",
+  "iconUrl": "https://github.com/imbertjules.png",
+  "themeColor": "#FE5000",
+  "version": "0.1.0",
+  "date": "2026-12-15"
+}

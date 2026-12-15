@@ -1,0 +1,48 @@
+{
+  "baseUrl": "https://imbertjules.github.io/r1-creations/",
+  "defaultIconUrl": "https://github.com/imbertjules.png",
+  "defaultThemeColor": "#FE5000",
+  "maj": "2026-12-15",
+  "creations": [
+    {
+      "id": "spotify",
+      "title": "Spotify",
+      "url": "https://imbertjules.github.io/r1-creations/spotify/",
+      "description": "Telecommande Spotify pour r1 : lecture, pause, precedent, suivant.",
+      "iconUrl": "https://github.com/imbertjules.png",
+      "themeColor": "#FE5000",
+      "version": "1.0.0",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "ptt",
+      "title": "Appel",
+      "url": "https://imbertjules.github.io/r1-creations/ptt/",
+      "description": "Appel sur r1 : un appui, puis ecoute continue. Parle quand tu veux, il repond a voix haute.",
+      "iconUrl": "https://github.com/imbertjules.png",
+      "themeColor": "#FE5000",
+      "version": "1.0.0",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "todo",
+      "title": "En cours",
+      "url": "https://imbertjules.github.io/r1-creations/todo/",
+      "description": "Tes sujets ouverts, un par ecran",
+      "iconUrl": "https://github.com/imbertjules.png",
+      "themeColor": "#FE5000",
+      "version": "1.0.0",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "ventes",
+      "title": "Ventes",
+      "url": "https://imbertjules.github.io/r1-creations/ventes/",
+      "description": "Tes ventes Garmin et KiezelPay, source par source",
+      "iconUrl": "https://github.com/imbertjules.png",
+      "themeColor": "#FE5000",
+      "version": "1.0.0",
+      "date": "2026-12-15"
+    }
+  ]
+}

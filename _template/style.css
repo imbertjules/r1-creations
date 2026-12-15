@@ -1,0 +1,153 @@
+:root {
+  --bg: #000000;
+  --text: #ffffff;
+  --dim: #9aa0a8;
+  --line: #232327;
+  --accent: #FE5000;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 240px;
+  height: 282px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+body {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+#ecran {
+  position: relative;
+  width: 240px;
+  height: 282px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 6px;
+  background: var(--bg);
+}
+
+#barre {
+  height: 3px;
+  margin: 0 -10px 4px;
+  background: var(--line);
+}
+
+#prog {
+  display: block;
+  height: 3px;
+  width: 0;
+  background: var(--text);
+  transition: width 0.2s ease;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  margin-bottom: 3px;
+}
+
+#titre {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#pos {
+  font-size: 15px;
+  font-weight: 300;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  padding: 4px 0;
+}
+
+#message {
+  font-size: 20px;
+  line-height: 1.15;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#detail {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--dim);
+  overflow: hidden;
+}
+
+#ecran[data-etat="erreur"] #message {
+  color: var(--accent);
+}
+
+#ecran[data-etat="erreur"] #detail {
+  color: var(--text);
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--dim);
+  min-height: 13px;
+}
+
+footer #etat {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#ecran[data-source="cache"] #etat {
+  color: var(--accent);
+}
+
+#version {
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+  margin-left: 6px;
+}
+
+#appui-long {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 9px;
+}
+
+#appui-long[hidden] {
+  display: none;
+}
