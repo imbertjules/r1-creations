@@ -46,8 +46,7 @@ sans toucher au fichier existant.
 
 ## Forme
 
-Textes affichés sans apostrophe ni forme élidée ; accents permis. Taille fixe 240 × 282 px.
-Le r1 perd les apostrophes et accents à la voix ; les contenus sont écrits en conséquence.
+Français normal, avec accents et apostrophes. Taille fixe 240 × 282 px.
 
 ## Versionnage
 

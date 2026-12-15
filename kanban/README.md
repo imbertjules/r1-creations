@@ -54,7 +54,7 @@ Options : `--simuler`, `--sortie CHEMIN`, `--publier`.
 
 ## Forme
 
-Texte sans apostrophe ni forme élidée, accents permis à l'affichage. Taille fixe 240 × 282 px.
+Français normal, avec accents et apostrophes. Taille fixe 240 × 282 px.
 
 ## Versionnage
 

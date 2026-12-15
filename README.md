@@ -106,15 +106,16 @@ code par défaut** (`chiffrement.js`, `verrou.js`, `verrou.css`), données `data
 mode hors ligne sur l'enveloppe chiffrée, gestion des erreurs, envoi facultatif à l'assistant
 (`PluginMessageHandler`), numéro de version visible.
 
-Règles de forme dans les textes affichés ou lus : **pas d'apostrophe, pas de forme élidée ;
-accents permis à l'affichage**.
+Règles de forme dans les textes affichés ou lus : **français normal, avec accents et
+apostrophes** (règle Jules du 15/12/2026 : ne jamais éviter les élisions, la lecture à voix
+haute en souffre).
 
 Pour créer une appli à partir du modèle :
 
 ```sh
 python3 outils/nouvelle_creation.py mon-appli \
   --titre "Mon appli" \
-  --description "Description courte sans apostrophe"
+  --description "Description courte en français, avec accents et apostrophes"
 ```
 
 Le script copie `_template/` vers `mon-appli/`, remplace les valeurs, ajoute `creation.json`,

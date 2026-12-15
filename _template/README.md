@@ -15,7 +15,7 @@ Depuis la racine du dépôt `r1-creations` :
 ```sh
 python3 outils/nouvelle_creation.py monappli \
   --titre "Mon appli" \
-  --description "Description courte sans apostrophe"
+  --description "Description courte en français, avec accents et apostrophes"
 ```
 
 Le script copie `_template/` vers `monappli/`, remplace les textes et métadonnées, met à jour
@@ -46,7 +46,7 @@ description dans `creation.json`, `index.html`, `app.js`, `README.md`, `CHANGELO
 - **Erreurs** : état « erreur » lisible, jamais de page figée ; erreurs de script capturées.
 - **Assistant r1** (facultatif) : `envoyerAssistant(texte, options)` via
   `PluginMessageHandler`, avec expiration et `window.onPluginMessage`.
-- **Règles de forme** : pas d'apostrophe, pas de forme élidée ; accents permis à l'affichage.
+- **Règles de forme** : français normal, avec accents et apostrophes.
 
 ## Données du modèle
 
