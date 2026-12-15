@@ -316,6 +316,8 @@ def construire(exports: list, releve: dict, kiezel: int) -> dict:
     alertes = []
     if kiezel != 0:
         alertes.append("KiezelPay non lu")
+    if (fin - dt.date.fromisoformat(dernier)).days > 1:
+        alertes.append("ventes lues seulement jusqu au " + dernier[8:10] + "/" + dernier[5:7])
     if (dt.date.today() - fin).days > 2:
         alertes.append("releve ancien")
 
