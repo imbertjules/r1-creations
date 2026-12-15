@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1.0, user-scalable=no">
+<title>Kanban</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="ecran" data-etat="chargement" data-vue="liste" data-source="aucune" data-version="1.0.0">
+  <div id="barre"><i id="prog"></i></div>
+
+  <header>
+    <span id="pos"><span id="n">--</span><span class="tot">/<span id="tot">--</span></span></span>
+    <span id="indice">cartes</span>
+  </header>
+
+  <div id="filtres">
+    <button id="f-tableau" class="pilule" type="button" aria-label="Filtre par tableau">tab. tous</button>
+    <button id="f-statut" class="pilule" type="button" aria-label="Filtre par statut">statut tous</button>
+  </div>
+
+  <main id="corps">
+    <section id="vue-liste">
+      <div class="meta">
+        <span id="m-board" class="board"></span>
+        <span id="m-statut" class="statut"></span>
+        <span id="m-age" class="age"></span>
+      </div>
+      <h1 id="titre"></h1>
+      <div class="regle"></div>
+      <div class="lab">reprise</div>
+      <p id="reprise"></p>
+    </section>
+
+    <section id="vue-detail" hidden>
+      <div class="meta">
+        <span id="d-board" class="board"></span>
+        <span id="d-statut" class="statut"></span>
+        <span id="d-age" class="age"></span>
+      </div>
+      <h1 id="d-titre"></h1>
+      <div class="regle"></div>
+      <div id="d-zone">
+        <div class="lab" id="d-lab">reprise</div>
+        <p id="d-texte"></p>
+      </div>
+    </section>
+
+    <div id="message" hidden>
+      <div id="msg-titre"></div>
+      <div id="msg-texte"></div>
+    </div>
+  </main>
+
+  <footer>
+    <span id="etat"></span>
+    <span id="retour" hidden>retour</span>
+  </footer>
+
+  <div id="appui-long" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
