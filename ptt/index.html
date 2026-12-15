@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1.0, user-scalable=no">
+<title>Appel</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-state="idle">
+  <header>
+    <span class="brand">Appel</span>
+    <span class="timer" id="timer">0:00</span>
+  </header>
+
+  <div class="stage">
+    <div class="dial" id="dial">
+      <div class="ring"></div>
+      <div class="ring r2"></div>
+      <button class="talk" id="talk" aria-label="Ecouter">
+        <span class="mic" id="mic">🎙</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </button>
+    </div>
+    <div class="status" id="status">Un appui = j'écoute</div>
+  </div>
+
+  <div class="panel">
+    <div class="line q" id="question"></div>
+    <div class="line a" id="answer"></div>
+  </div>
+
+  <div class="manual" id="manual" hidden>
+    <input id="typed" type="text" placeholder="Ta question" autocomplete="off">
+    <button id="typedSend" aria-label="Envoyer">↑</button>
+  </div>
+  <button class="kbd" id="kbd" aria-label="Clavier">⌨</button>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

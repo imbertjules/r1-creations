@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1.0, user-scalable=no">
+<title>Spotify</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<div id="app" data-state="idle">
+  <header>
+    <span class="brand">Spotify</span>
+    <button id="refresh" class="ghost" aria-label="Demander l'etat">&#8635;</button>
+  </header>
+
+  <div class="card">
+    <div class="cover" id="cover">&#9834;</div>
+    <div class="meta">
+      <div class="title" id="title">&mdash;</div>
+      <div class="artist" id="artist">&eacute;tat inconnu</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="prev" class="ctl" aria-label="Precedent">&#9198;</button>
+    <button id="toggle" class="ctl main" aria-label="Lecture et pause">&#9654;</button>
+    <button id="next" class="ctl" aria-label="Suivant">&#9197;</button>
+  </div>
+
+  <div class="trace" id="trace" data-kind="none">
+    <div class="tcmd" id="tcmd">Aucune commande</div>
+    <div class="tst" id="tst">&mdash;</div>
+  </div>
+
+  <div class="note">Une cr&eacute;ation ne pilote pas la musique du r1.<br>Appui long&nbsp;: &laquo;&nbsp;mets de la musique&nbsp;&raquo;.</div>
+</div>
+<script src="app.js?v=4"></script>
+</body>
+</html>

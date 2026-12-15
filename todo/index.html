@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1.0, user-scalable=no">
+<title>En cours</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="ecran" data-etat="chargement">
+  <div id="barre"><i id="prog"></i></div>
+
+  <header>
+    <span id="pos"><span id="n">--</span><span class="tot">/<span id="tot">--</span></span></span>
+    <button id="filtre" data-on="toi" aria-label="Filtre">toi</button>
+  </header>
+
+  <main id="corps">
+    <h1 id="titre">lecture de la liste</h1>
+    <div class="meta"><span class="gauche"><span class="pt" id="pt"></span><span id="qui"></span></span><span id="age"></span></div>
+    <div class="regle"></div>
+    <p class="bloc"><span class="lab">manque</span><span id="manque"></span></p>
+    <p class="bloc"><span class="lab">geste</span><span id="geste"></span></p>
+  </main>
+
+  <footer><span id="etat"></span></footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
