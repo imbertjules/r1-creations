@@ -268,10 +268,25 @@ def afficher_page(chemin_html: Path) -> bool:
         print("Aucun ecran (DISPLAY absent) : la page est prete :", cible)
         return False
     profil = f"/tmp/r1-qr-chrome-{os.getuid()}"
+    taille = None
+    try:
+        sortie = subprocess.check_output(
+            ["xdpyinfo", "-display", env["DISPLAY"]], stderr=subprocess.DEVNULL,
+            timeout=2, text=True)
+        for ligne in sortie.splitlines():
+            if "dimensions:" in ligne:
+                taille = ligne.split()[1]
+                break
+    except Exception:
+        pass
+    args = [chrome, "--no-sandbox", "--disable-gpu", "--kiosk", "--no-first-run",
+            "--disable-features=Translate,TranslateUI", "--window-position=0,0"]
+    if taille:
+        args.append("--window-size=" + taille)
+    args += ["--user-data-dir=" + profil, "--app=" + cible]
     try:
         subprocess.Popen(
-            [chrome, "--no-sandbox", "--disable-gpu", "--kiosk", "--no-first-run",
-             "--user-data-dir=" + profil, "--app=" + cible],
+            args,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
             start_new_session=True,
         )
