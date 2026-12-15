@@ -134,7 +134,7 @@ def faire_svg(matrice: list[list[bool]]) -> str:
                 debut = x
                 while x < n and ligne[x]:
                     x += 1
-                bouts.append(f"M{debut},{y}h{x - debut}v1h-{debut - x}z")
+                bouts.append(f"M{debut},{y}h{x - debut}v1h{debut - x}z")
             else:
                 x += 1
     d = "".join(bouts)
