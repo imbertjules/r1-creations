@@ -174,6 +174,7 @@
     el.sources.textContent = srcs.length ? srcs.join(' · ') : '--';
 
     var a = [];
+    (d.alertes || []).forEach(function (x) { if (!/non lu$/.test(x)) a.push(x); });
     if (releveAncien()) a.push('relevé ancien');
     if (!S.frais) a.push('hors ligne');
     if ((d.non_lues || []).length) a.push((d.non_lues[0].nom || 'source') + ' non lu');
