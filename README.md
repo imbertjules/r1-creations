@@ -16,8 +16,8 @@ dossier, ses métadonnées `creation.json`, sa version et son QR.
 | Spotify (`spotify/`) | https://imbertjules.github.io/r1-creations/spotify/ | 1.0.0 | 2026-12-15 |
 | Appel (`ptt/`) | https://imbertjules.github.io/r1-creations/ptt/ | 1.0.0 | 2026-12-15 |
 | En cours (`todo/`) | https://imbertjules.github.io/r1-creations/todo/ | 1.2.0 | 2026-12-16 |
-| Ventes (`ventes/`) | https://imbertjules.github.io/r1-creations/ventes/ | 1.1.0 | 2026-12-15 |
-| Album (`album/`) | https://imbertjules.github.io/r1-creations/album/ | 1.0.0 | 2026-12-15 |
+| Ventes (`ventes/`) | https://imbertjules.github.io/r1-creations/ventes/ | 1.2.0 | 2026-12-16 |
+| Album (`album/`) | https://imbertjules.github.io/r1-creations/album/ | 1.1.0 | 2026-12-16 |
 | Kanban (`kanban/`) | https://imbertjules.github.io/r1-creations/kanban/ | 1.2.0 | 2026-12-16 |
 
 Le manifeste `creations.json` est la liste machine : pour chaque création, `id`, `title`, `url`,
@@ -71,8 +71,10 @@ source puis par produit), **où on en est** (mois, année, meilleure source, pé
 retours). Le relevé du pied de carte passe en orange quand la donnée est ancienne ou hors ligne.
 Les chiffres sont chiffrés dans `ventes/data.json` et `ventes/etat.md.enc`, écrits par
 `ventes/outil/r1_ventes_rapport.py` (lecture seule des relevés de vente ; en cas d'échec, le
-dernier fichier valide reste en place). Molette et bouton latéral = élément suivant/précédent ;
-appui sur le nom de page = change de page.
+dernier fichier valide reste en place). Molette = élément suivant/précédent ; appui sur le nom
+de page = change de page. Sur la page détail, une case dans l'entête marque l'élément affiché
+(source ou produit) : appui sur la case, bouton latéral ou touche `c`, état gardé localement
+dans `creationStorage` (clé `r1.ventes.coches.v1`, jamais dans `data.json`).
 
 ### kanban/ — Kanban
 
@@ -89,19 +91,23 @@ cocher/décocher ; appui sur le corps = fiche détail / retour.
 
 Affiche le morceau en cours et quatre commandes (précédent, lecture/pause, suivant, actualiser)
 par `PluginMessageHandler` (`useLLM: true`). Chaque commande affiche ce qui s'est réellement
-passé. Bouton latéral = lecture/pause ; molette = précédent/suivant.
+passé. Bouton latéral = lecture/pause ; molette = précédent/suivant. Pas de case à cocher : la
+carte n'a pas de liste à marquer.
 
 ### ptt/ — Appel
 
 Un appui sur le bouton latéral ouvre une session d'écoute continue ; un second appui la ferme.
 La transcription part par `PluginMessageHandler` ; la réponse est affichée et lue par le
-haut-parleur du r1. Fin de session : second appui ou 90 s sans parole.
+haut-parleur du r1. Fin de session : second appui ou 90 s sans parole. Pas de case à cocher : la
+carte n'a pas de liste, le bouton latéral ouvre et ferme la session.
 
 ### album/ — Album
 
 Une image à la fois, plein écran 240 × 282 : compteur en haut, titre court en surimpression.
 La liste et les images sont publiques dans `album/` ; déposer un fichier dans `album/images/` et
-ajouter une ligne dans `data.json`. Molette = image précédente/suivante.
+ajouter une ligne dans `data.json`. Molette = image précédente/suivante. Une case dans l'entête
+marque l'image affichée (appui sur la case, bouton latéral ou touche `c`), état gardé localement
+dans `creationStorage` (clé `r1.album.coches.v1`).
 
 ## Template de départ : `_template/`
 
@@ -109,7 +115,8 @@ Le dossier `_template/` donne une création neuve prête à l'emploi : 240 × 28
 bouton latéral et appuis longs, `creationStorage` avec repli `localStorage`, **protection par
 code par défaut** (`chiffrement.js`, `verrou.js`, `verrou.css`), données `data.json` chiffrées,
 mode hors ligne sur l'enveloppe chiffrée, gestion des erreurs, envoi facultatif à l'assistant
-(`PluginMessageHandler`), numéro de version visible.
+(`PluginMessageHandler`), une case à cocher par écran (clé `r1.mon-appli.coches.v1`), numéro de
+version visible.
 
 Règles de forme dans les textes affichés ou lus : **français normal, avec accents et
 apostrophes** (règle Jules du 15/12/2026 : ne jamais éviter les élisions, la lecture à voix

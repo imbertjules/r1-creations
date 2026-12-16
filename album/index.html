@@ -8,13 +8,16 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="ecran" data-etat="chargement" data-version="1.0.0">
+<div id="ecran" data-etat="chargement" data-version="1.1.0">
   <div id="prog"><i id="prog-i"></i></div>
 
   <img id="photo" alt="" draggable="false">
 
   <header id="haut">
     <span id="pos"><span id="n">--</span><span class="sep">/</span><span id="tot">--</span></span>
+    <button id="case" type="button" aria-pressed="false" aria-label="Marquer cette image" hidden>
+      <span id="case-boite" aria-hidden="true"></span><span id="case-lib">à voir</span>
+    </button>
     <span id="mode"></span>
   </header>
 

@@ -232,3 +232,68 @@ body {
 #voile-aide:empty {
   display: none;
 }
+
+/* ---- case à cocher de l'image affichée (entête) ---- */
+#case {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.78);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-transform: lowercase;
+}
+
+#case[hidden] { display: none; }
+
+#case-boite {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+}
+
+#case[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+#case[aria-pressed="true"] #case-boite {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#case[aria-pressed="true"] #case-boite::after {
+  content: "";
+  position: absolute;
+  left: 1.5px;
+  top: -1.5px;
+  width: 3.5px;
+  height: 7px;
+  border: solid #000000;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+#ecran[data-etat="chargement"] #case,
+#ecran[data-etat="erreur-liste"] #case,
+#ecran[data-etat="vide"] #case {
+  display: none;
+}
+
+#titre[data-fait="1"] {
+  color: rgba(255, 255, 255, 0.6);
+  text-decoration: line-through;
+}

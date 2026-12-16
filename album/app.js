@@ -8,14 +8,16 @@
   // Les images ne vont pas dans creationStorage : seule la liste (minuscule) y est gardee.
   // Le navigateur garde les images en cache HTTP, et la suivante est prechargee.
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var DATA_URL = 'data.json';
   var KEY_CACHE = 'r1.album.cache.v1';
+  var KEY_COCHES = 'r1.album.coches.v1';
   var TIMEOUT = 8000;
 
   var S = {
     images: [],
     i: 0,
+    coches: {},
     version: '',
     maj: null,
     lu: null,
@@ -135,6 +137,63 @@
     return S.images[S.i] || null;
   }
 
+  // --- cases cochées (gardées localement) ---------------------------------
+
+  // Une case par image ; la clé est le fichier, donc elle survit à un
+  // changement de titre ou d'ordre dans data.json.
+
+  function cleImage(it) {
+    return (it && it.fichier) ? String(it.fichier) : '';
+  }
+
+  function estCochee(it) {
+    var k = cleImage(it);
+    return !!(k && S.coches[k]);
+  }
+
+  function nombreCoches() {
+    var n = 0;
+    for (var k in S.coches) {
+      if (Object.prototype.hasOwnProperty.call(S.coches, k) && S.coches[k]) n += 1;
+    }
+    return n;
+  }
+
+  function majCase(it) {
+    var affichable = !!it;
+    var fait = affichable && estCochee(it);
+    if (el.case) {
+      el.case.hidden = !affichable;
+      el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
+      el.case.setAttribute('aria-label', fait ? 'Démarquer cette image' : 'Marquer cette image');
+    }
+    if (el.caseLib) el.caseLib.textContent = fait ? 'vue' : 'à voir';
+    if (el.titre) el.titre.setAttribute('data-fait', fait ? '1' : '0');
+  }
+
+  function basculerCase() {
+    var it = item();
+    var k = cleImage(it);
+    if (!k) return;
+    if (S.coches[k]) delete S.coches[k];
+    else S.coches[k] = true;
+    ecrire(KEY_COCHES, enc(JSON.stringify(S.coches)));
+    majCase(it);
+  }
+
+  function chargerCoches(brut) {
+    var txt = dec(brut);
+    if (!txt) return;
+    try {
+      var obj = JSON.parse(txt);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        for (var k in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k]) S.coches[k] = true;
+        }
+      }
+    } catch (e) { /* stockage illisible : on repart à zéro */ }
+  }
+
   function render() {
     var n = S.images.length;
     var it = item();
@@ -145,6 +204,7 @@
     el.mode.textContent = (n && !S.frais && S.etat !== 'chargement') ? 'hors ligne' : '';
     el.titre.textContent = it ? it.titre : 'Album';
     el.photo.alt = it ? it.titre : '';
+    majCase(it);
     el.ecran.setAttribute('data-etat', S.etat);
 
     // Voile : texte adapte a chaque etat.
@@ -334,6 +394,14 @@
     el.vTitre = $('voile-titre');
     el.vNote = $('voile-note');
     el.vAide = $('voile-aide');
+    el.case = $('case');
+    el.caseLib = $('case-lib');
+
+    // Appui sur la case : marque ou démarque l'image affichée.
+    if (el.case) el.case.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      basculerCase();
+    });
 
     // Appui : gauche = precedente, ailleurs = suivante. Liste en erreur = reessayer.
     el.ecran.addEventListener('click', function (ev) {
@@ -347,16 +415,23 @@
     window.addEventListener('scrollUp', function () { go(-1); });
     window.addEventListener('scrollDown', function () { go(1); });
 
-    // Bouton lateral.
-    window.addEventListener('sideClick', function () { go(1); });
+    // Bouton latéral : marque ou démarque l'image affichée (la molette choisit).
+    window.addEventListener('sideClick', function () { basculerCase(); });
 
     // Clavier, pour essayer dans un navigateur de bureau.
     window.addEventListener('keydown', function (ev) {
       if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') { ev.preventDefault(); go(-1); }
       else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); go(1); }
+      else if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); basculerCase(); }
     });
 
     render();
+
+    // Les cases cochées la fois dernière.
+    lire(KEY_COCHES).then(function (brut) {
+      chargerCoches(brut);
+      render();
+    }).catch(function () {});
 
     // Le cache (liste seule) d abord, puis le reseau.
     enCache().then(function () {
@@ -381,6 +456,13 @@
       hauteur: el.photo ? el.photo.naturalHeight : 0,
       frais: S.frais,
       mode: el.mode ? el.mode.textContent : '',
+      coche: estCochee(it),
+      coches: nombreCoches(),
+      case: el.case ? {
+        hidden: !!el.case.hidden,
+        pressed: el.case.getAttribute('aria-pressed'),
+        libelle: el.caseLib ? el.caseLib.textContent : null
+      } : null,
       voile: el.vTitre ? (el.vTitre.textContent + ' | ' + el.vNote.textContent + ' | ' + el.vAide.textContent) : ''
     };
   };

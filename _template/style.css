@@ -68,9 +68,11 @@ header {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 #pos {
+  flex: 0 0 auto;
   font-size: 15px;
   font-weight: 300;
   color: var(--dim);
@@ -150,4 +152,64 @@ footer #etat {
 
 #appui-long[hidden] {
   display: none;
+}
+
+/* ---- case à cocher de l'écran affiché (entête) ---- */
+#case {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+#case[hidden] {
+  display: none;
+}
+
+#case-boite {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--dim);
+}
+
+#case[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+#case[aria-pressed="true"] #case-boite {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#case[aria-pressed="true"] #case-boite::after {
+  content: "";
+  position: absolute;
+  left: 1.5px;
+  top: -1.5px;
+  width: 3.5px;
+  height: 7px;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+#message[data-fait="1"],
+#titre[data-fait="1"] {
+  color: var(--dim);
+  text-decoration: line-through;
 }

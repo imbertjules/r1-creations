@@ -227,3 +227,59 @@ footer[data-off="1"] #etat { color: var(--accent); }
 footer[data-frais="0"] #etat { color: var(--accent); }
 
 #ecran[data-etat="vide"] .val { color: var(--dim); }
+
+/* ---- case à cocher de l'élément affiché (entête) ---- */
+#case {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+#case[hidden] { display: none; }
+
+#case-boite {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--dim);
+}
+
+#case[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+#case[aria-pressed="true"] #case-boite {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#case[aria-pressed="true"] #case-boite::after {
+  content: "";
+  position: absolute;
+  left: 1.5px;
+  top: -1.5px;
+  width: 3px;
+  height: 7px;
+  border: solid var(--bg);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+#d-nom[data-fait="1"] {
+  color: var(--dim);
+  text-decoration: line-through;
+}

@@ -1,7 +1,7 @@
 # Mon appli — création r1 (modèle)
 
-- **Version :** 0.2.0
-- **Date :** 2026-12-15
+- **Version :** 0.3.0
+- **Date :** 2026-12-16
 - **Adresse :** https://imbertjules.github.io/r1-creations/mon-appli/
 - **Source :** `index.html`, `style.css`, `app.js`, `chiffrement.js`, `verrou.js`, `verrou.css`, `data.json`, `creation.json`, `VERSION`
 
@@ -43,6 +43,11 @@ description dans `creation.json`, `index.html`, `app.js`, `README.md`, `CHANGELO
 - **Appui long** : badge visible, `debutAppuiLong()` / `finAppuiLong()`, action
   `actionAppuiLong()` à remplacer (par défaut retour au premier élément).
 - **Position** : dernier écran gardé (`r1.mon-appli.pos.v1`).
+- **Case à cocher** : une case dans l'entête marque l'écran affiché (appui sur la case, bouton
+  latéral — la molette choisit — ou touche `c`) ; le titre est barré et grisé, la case passe en
+  accent. État gardé localement dans `creationStorage` (repli `localStorage`) sous la clé
+  `r1.mon-appli.coches.v1`, encodé en base 64, clé d'un écran = son titre ; jamais dans
+  `data.json`.
 - **Erreurs** : état « erreur » lisible, jamais de page figée ; erreurs de script capturées.
 - **Assistant r1** (facultatif) : `envoyerAssistant(texte, options)` via
   `PluginMessageHandler`, avec expiration et `window.onPluginMessage`.
@@ -57,11 +62,13 @@ propres données chiffrées, via un générateur qui appelle `outils/chiffrement
 ## Commandes
 
 - Molette haut / bas : écran précédent / suivant.
-- Bouton latéral ou appui sur le corps : écran suivant.
+- Bouton latéral : coche / décoche l'écran affiché (la molette choisit).
+- Appui sur la case en haut : coche / décoche l'écran affiché.
+- Appui sur le corps : écran suivant.
 - Écran de code : chiffres au clavier tactile, molette pour choisir une touche, bouton latéral
   pour valider, `eff.` pour corriger ; clavier de bureau : chiffres, Entrée, Retour arrière.
 - Appui long : action définie dans `actionAppuiLong()`.
-- Clavier : flèches, Entrée/Espace, Home/End, `R`, `L`.
+- Clavier : flèches, Entrée/Espace, Home/End, `c` pour cocher, `R`, `L`.
 
 ## Versionnage
 

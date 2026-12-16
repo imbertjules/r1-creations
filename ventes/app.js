@@ -11,12 +11,16 @@
 
   var DATA_URL = 'data.json';
   var PAGES = ['totaux', 'détail', 'où on en est'];
+  var VERSION = '1.2.0';
+  var PREFIXE = 'r1.ventes';
+  var CLE_COCHES = PREFIXE + '.coches.v1';
 
   var S = {
     page: 1,
     idx: 0,
     data: null,
     detail: [],
+    coches: {},
     frais: false,
     lu: null,
     etat: 'chargement'
@@ -245,11 +249,13 @@
       el.n.textContent = String(S.page);
       el.tot.textContent = '3';
       el.prog.style.width = (100 * S.page / 3).toFixed(1) + '%';
+      majCase(null);
       pied();
       return;
     }
     renderTotaux();
     renderDetail();
+    majCase(S.page === 2 ? S.detail[S.idx] : null);
     renderOu();
 
     el.n.textContent = S.page === 2 && S.detail.length ? deux(S.idx + 1) : String(S.page);
@@ -289,6 +295,65 @@
     render();
   }
 
+  // --- cases cochées (gardées localement) ---------------------------------
+
+  // Une case par élément de la page détail (source ou produit) ; la clé est
+  // le genre et le nom, donc elle survit à un nouveau relevé.
+
+  function cleItem(it) {
+    if (!it || !it.nom) return '';
+    return (it.genre || '?') + '/' + it.nom;
+  }
+
+  function estCoche(it) {
+    var k = cleItem(it);
+    return !!(k && S.coches[k]);
+  }
+
+  function nombreCoches() {
+    var n = 0;
+    for (var k in S.coches) {
+      if (Object.prototype.hasOwnProperty.call(S.coches, k) && S.coches[k]) n += 1;
+    }
+    return n;
+  }
+
+  function majCase(it) {
+    var affichable = !!(it && S.page === 2);
+    var fait = affichable && estCoche(it);
+    if (el.case) {
+      el.case.hidden = !affichable;
+      el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
+      el.case.setAttribute('aria-label', fait ? 'Démarquer cet élément' : 'Marquer cet élément');
+    }
+    if (el.caseLib) el.caseLib.textContent = fait ? 'vu' : 'à voir';
+    if (el.nom) el.nom.setAttribute('data-fait', fait ? '1' : '0');
+  }
+
+  function basculerCase() {
+    if (S.page !== 2) return;
+    var it = S.detail[S.idx];
+    var k = cleItem(it);
+    if (!k) return;
+    if (S.coches[k]) delete S.coches[k];
+    else S.coches[k] = true;
+    ecrire(CLE_COCHES, enc(JSON.stringify(S.coches)));
+    majCase(it);
+  }
+
+  function chargerCoches(brut) {
+    var txt = dec(brut);
+    if (!txt) return;
+    try {
+      var obj = JSON.parse(txt);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        for (var k in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k]) S.coches[k] = true;
+        }
+      }
+    } catch (e) { /* stockage illisible : on repart à zéro */ }
+  }
+
   // --- chargement ---------------------------------------------------------
 
   function appliquer(d, frais, lu) {
@@ -306,6 +371,8 @@
   function init() {
     el.ecran = $('ecran');
     el.page = $('page');
+    el.case = $('case');
+    el.caseLib = $('case-lib');
     el.n = $('n');
     el.tot = $('tot');
     el.prog = $('prog');
@@ -336,6 +403,13 @@
       tournerPage();
     });
 
+    // Appui sur la case : marque ou démarque l'élément affiché de la page détail.
+    if (el.case) el.case.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (R1Verrou.occupe()) return;
+      basculerCase();
+    });
+
     el.ecran.addEventListener('click', function () {
       if (R1Verrou.occupe()) return;
       suivant();
@@ -349,9 +423,12 @@
       if (R1Verrou.occupe()) return;
       suivant();
     });
+    // Bouton latéral : marque ou démarque l'élément de la page détail
+    // (la molette choisit l'élément) ; ailleurs, il avance comme avant.
     window.addEventListener('sideClick', function () {
       if (R1Verrou.occupe()) return;
-      suivant();
+      if (S.page === 2 && S.detail.length) basculerCase();
+      else suivant();
     });
 
     window.addEventListener('keydown', function (ev) {
@@ -359,10 +436,18 @@
       if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); suivant(); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); precedent(); }
       else if (ev.key === 'p' || ev.key === 'P') { ev.preventDefault(); tournerPage(); }
+      else if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); basculerCase(); }
       else if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); R1Verrou.recharger(); }
     });
 
     render();
+
+    // Les cases cochées la fois dernière.
+    lire(CLE_COCHES).then(function (brut) {
+      chargerCoches(brut);
+      render();
+    }).catch(function () {});
+
     R1Verrou.demarrer({
       prefixe: 'r1.ventes',
       url: DATA_URL,
@@ -373,6 +458,7 @@
 
   window.__carte = function () {
     return {
+      version: VERSION,
       etat: S.etat,
       page: S.page,
       index: S.idx,
@@ -382,7 +468,15 @@
       ventes: S.data ? S.data.totaux.ventes : null,
       periode: S.data ? S.data.periode : null,
       pied: el.etat ? el.etat.textContent : null,
-      alerte: el.alerte && !el.alerte.hidden ? el.alerte.textContent : null
+      alerte: el.alerte && !el.alerte.hidden ? el.alerte.textContent : null,
+      element: (S.page === 2 && S.detail[S.idx]) ? S.detail[S.idx].nom : null,
+      coche: (S.page === 2 && S.detail[S.idx]) ? estCoche(S.detail[S.idx]) : false,
+      coches: nombreCoches(),
+      case: el.case ? {
+        hidden: !!el.case.hidden,
+        pressed: el.case.getAttribute('aria-pressed'),
+        libelle: el.caseLib ? el.caseLib.textContent : null
+      } : null
     };
   };
 

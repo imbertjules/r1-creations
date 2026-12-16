@@ -21,6 +21,11 @@ affiche ce qui s est réellement passé : envoyée, acceptée, refusée, sans r�
 - Bouton ↻ en haut à droite : demander l état courant.
 - Clavier (test bureau) : flèches, et clic sur les boutons.
 
+## Pas de case à cocher
+
+La carte pilote la lecture, elle n'a pas de liste à marquer : il n'y a rien à cocher. Le bouton
+latéral garde son rôle lecture / pause.
+
 ## Forme
 
 Textes affichés sans apostrophe ni forme élidée ; accents permis. Taille fixe 240 × 282 px.

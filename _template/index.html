@@ -9,10 +9,13 @@
 <link rel="stylesheet" href="verrou.css">
 </head>
 <body>
-<div id="ecran" data-etat="chargement" data-source="aucune" data-version="0.2.0">
+<div id="ecran" data-etat="chargement" data-source="aucune" data-version="0.3.0">
   <div id="barre"><i id="prog"></i></div>
   <header>
     <span id="titre">Mon appli</span>
+    <button id="case" type="button" aria-pressed="false" aria-label="Cocher cet écran" hidden>
+      <span id="case-boite" aria-hidden="true"></span><span id="case-lib">à faire</span>
+    </button>
     <span id="pos">--</span>
   </header>
   <main id="corps">
@@ -21,7 +24,7 @@
   </main>
   <footer>
     <span id="etat"></span>
-    <span id="version">v0.2.0</span>
+    <span id="version">v0.3.0</span>
   </footer>
   <div id="appui-long" hidden>Appui long</div>
 </div>

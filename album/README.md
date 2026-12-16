@@ -1,7 +1,7 @@
 # Album — création r1
 
-- **Version :** 1.0.0
-- **Date :** 2026-12-15
+- **Version :** 1.1.0
+- **Date :** 2026-12-16
 - **Adresse :** https://imbertjules.github.io/r1-creations/album/
 - **Source :** `album/index.html`, `album/style.css`, `album/app.js`, `album/data.json`, `album/images/`, `album/creation.json`, `album/VERSION`
 - **QR :** `qr/album.html` (page plein écran) — contenu JSON dans `qr/album.json`
@@ -16,12 +16,25 @@ La suivante et la précédente sont préchargées ; les images ne vont pas dans 
 (seule la liste, environ 900 octets, y est gardée). Les images passent par le cache HTTP et
 le paramètre `v` de `data.json` permet de forcer leur renouvellement.
 
+## La case à cocher
+
+Une case dans l'entête marque l'image affichée : cocher ou décocher au tactile (appui sur la
+case) ou à la molette + bouton latéral (la molette choisit l'image, le bouton latéral bascule la
+case). Le titre de l'image cochée est barré et grisé, la case passe en accent avec le libellé
+« vue ».
+
+L'état est gardé localement dans `creationStorage` (repli `localStorage`) sous la clé
+`r1.album.coches.v1`, encodé en base 64 ; la clé d'une image est son fichier, donc une coche
+survit à un changement de titre ou d'ordre dans `data.json`. Rien n'est écrit dans `data.json`
+et rien ne quitte l'appareil.
+
 ## Commandes
 
 - Molette haut / bas : image précédente / suivante.
-- Bouton latéral ou appui sur le corps : image suivante.
-- Appui à gauche (premiers 72 px) : image précédente.
-- Clavier (test bureau) : flèches gauche / droite / haut / bas, Espace.
+- Appui sur le corps : image suivante ; appui à gauche (premiers 72 px) : image précédente.
+- Bouton latéral : coche / décoche l'image affichée.
+- Appui sur la case en haut : coche / décoche l'image affichée.
+- Clavier (test bureau) : flèches gauche / droite / haut / bas, Espace, `c` pour cocher.
 
 ## Ajouter une image
 
@@ -51,5 +64,5 @@ Source complète dans ce dossier ; aucune dépendance externe, aucun backend.
 
 ## Versionnage
 
-Tag git : `album-v1.0.0`. L historique détaillé est dans `CHANGELOG.md`. Pour retrouver une
+Tag git : `album-v1.1.0`. L historique détaillé est dans `CHANGELOG.md`. Pour retrouver une
 version antérieure : `git checkout album-vX.Y.Z -- album/`.

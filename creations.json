@@ -41,8 +41,8 @@
       "description": "Tes ventes Garmin et KiezelPay, source par source",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.1.0",
-      "date": "2026-12-15"
+      "version": "1.2.0",
+      "date": "2026-12-16"
     },
     {
       "id": "album",
@@ -51,8 +51,8 @@
       "description": "Tes images, une par écran",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.0.0",
-      "date": "2026-12-15"
+      "version": "1.1.0",
+      "date": "2026-12-16"
     },
     {
       "id": "kanban",

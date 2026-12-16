@@ -14,15 +14,17 @@
   //
   // A personnaliser : VERSION, PREFIXE, les textes, l URL de donnees, actionAppuiLong().
 
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var PREFIXE = 'r1.mon-appli';
   var DATA_URL = 'data.json';
   var CLE_POSITION = PREFIXE + '.pos.v1';
+  var CLE_COCHES = PREFIXE + '.coches.v1';
   var APPUI_LONG_MS = 650;
 
   var S = {
     items: [],
     i: 0,
+    coches: {},
     maj: null,
     lu: null,
     frais: false,
@@ -146,6 +148,7 @@
       el.detail.textContent = S.etat === 'chargement'
         ? ''
         : 'Vérifie le réseau puis rouvre la création.';
+      majCase(null);
       pied();
       return;
     }
@@ -160,6 +163,7 @@
     el.message.textContent = it.titre || 'Sans titre';
     el.detail.textContent = it.texte || '';
     el.ecran.setAttribute('data-source', S.frais ? 'reseau' : 'cache');
+    majCase(it);
     setEtat('pret');
     pied();
   }
@@ -169,6 +173,65 @@
     S.i = (S.i + pas + S.items.length) % S.items.length;
     ecrire(CLE_POSITION, String(S.i));
     render();
+  }
+
+  // --- cases cochées (gardées localement) ---------------------------------
+  // Une case par écran ; la clé est le titre, donc elle survit à un nouveau
+  // data.json. L'état ne quitte pas l'appareil et n'est jamais écrit dans
+  // data.json.
+
+  function cleItem(it) {
+    if (!it) return '';
+    if (it.titre) return it.titre;
+    return S.i >= 0 ? '#' + S.i : '';
+  }
+
+  function estCoche(it) {
+    var k = cleItem(it);
+    return !!(k && S.coches[k]);
+  }
+
+  function nombreCoches() {
+    var n = 0;
+    for (var k in S.coches) {
+      if (Object.prototype.hasOwnProperty.call(S.coches, k) && S.coches[k]) n += 1;
+    }
+    return n;
+  }
+
+  function majCase(it) {
+    var fait = !!it && estCoche(it);
+    if (el.case) {
+      el.case.hidden = !it;
+      el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
+      el.case.setAttribute('aria-label', fait ? 'Décocher cet écran' : 'Cocher cet écran');
+    }
+    if (el.caseLib) el.caseLib.textContent = fait ? 'fait' : 'à faire';
+    if (el.message) el.message.setAttribute('data-fait', fait ? '1' : '0');
+    if (el.titre) el.titre.setAttribute('data-fait', fait ? '1' : '0');
+  }
+
+  function basculerCase() {
+    var it = S.items[S.i];
+    var k = cleItem(it);
+    if (!k) return;
+    if (S.coches[k]) delete S.coches[k];
+    else S.coches[k] = true;
+    ecrire(CLE_COCHES, enc(JSON.stringify(S.coches)));
+    majCase(it);
+  }
+
+  function chargerCoches(brut) {
+    var txt = dec(brut);
+    if (!txt) return;
+    try {
+      var obj = JSON.parse(txt);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        for (var k in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k]) S.coches[k] = true;
+        }
+      }
+    } catch (e) { /* stockage illisible : on repart à zéro */ }
   }
 
   // --- appui long ----------------------------------------------------------
@@ -251,6 +314,15 @@
     el.etat = $('etat');
     el.version = $('version');
     el.appuiLong = $('appui-long');
+    el.case = $('case');
+    el.caseLib = $('case-lib');
+
+    // Appui sur la case : coche ou décoche l'écran affiché.
+    if (el.case) el.case.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (R1Verrou.occupe()) return;
+      basculerCase();
+    });
 
     // Molette.
     window.addEventListener('scrollUp', function () {
@@ -262,10 +334,11 @@
       go(1);
     });
 
-    // Bouton lateral.
+    // Bouton latéral : coche ou décoche l'écran affiché (la molette choisit).
     window.addEventListener('sideClick', function () {
       if (R1Verrou.occupe()) return;
-      go(1);
+      if (S.items.length) basculerCase();
+      else go(1);
     });
 
     // Appuis longs envoyes par le r1.
@@ -324,6 +397,9 @@
       } else if (k === 'r' || k === 'R') {
         ev.preventDefault();
         R1Verrou.recharger();
+      } else if (k === 'c' || k === 'C') {
+        ev.preventDefault();
+        basculerCase();
       } else if (k === 'l' || k === 'L') {
         ev.preventDefault();
         debutAppuiLong();
@@ -345,11 +421,18 @@
     setEtat('chargement');
     render();
 
-    // Position enregistree, puis code et donnees chiffrees.
+    // Position et cases enregistrées, puis code et données chiffrées.
+    var pCoches = lire(CLE_COCHES).then(function (brut) {
+      chargerCoches(brut);
+    }).catch(function () {});
+
     lire(CLE_POSITION).then(function (v) {
       var n = parseInt(v, 10);
       if (!isNaN(n) && n >= 0) S.i = n;
     }).catch(function () {}).then(function () {
+      return pCoches;
+    }).then(function () {
+      render();
       R1Verrou.demarrer({
         prefixe: PREFIXE,
         url: DATA_URL,
@@ -367,13 +450,21 @@
   // Hooks utiles pour les essais locaux.
   window.__app = {
     dump: function () {
+      var it = S.items[S.i] || null;
       return {
         version: VERSION, etat: S.etat, source: S.frais ? 'reseau' : 'cache',
         index: S.i, total: S.items.length, appuiLong: S.appuiLong,
         titre: el.titre ? el.titre.textContent : null,
         message: el.message ? el.message.textContent : null,
         detail: el.detail ? el.detail.textContent : null,
-        pied: el.etat ? el.etat.textContent : null
+        pied: el.etat ? el.etat.textContent : null,
+        coche: it ? estCoche(it) : false,
+        coches: nombreCoches(),
+        case: el.case ? {
+          hidden: !!el.case.hidden,
+          pressed: el.case.getAttribute('aria-pressed'),
+          libelle: el.caseLib ? el.caseLib.textContent : null
+        } : null
       };
     },
     go: go,

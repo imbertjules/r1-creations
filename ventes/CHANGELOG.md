@@ -1,5 +1,16 @@
 # Historique — Ventes
 
+## 1.2.0 — 2026-12-16
+
+- Case à cocher dans l'entête de la page détail : elle marque l'élément affiché (source ou
+  produit). Appui sur la case, bouton latéral (la molette choisit) ou touche `c`. Le nom coché
+  est barré et grisé, la case passe en accent avec le libellé « vu ».
+- État gardé localement dans `creationStorage` (repli `localStorage`) sous la clé
+  `r1.ventes.coches.v1`, encodé en base 64 ; clé d'un élément = son genre et son nom. Rien dans
+  `data.json`, rien hors de l'appareil, chiffrement inchangé.
+- Le bouton latéral bascule la case sur la page détail et garde son rôle d'élément suivant
+  ailleurs.
+
 ## 1.1.0 — 2026-12-15
 
 - Protection par code : `data.json` et `etat.md.enc` chiffrés en AES-256-GCM

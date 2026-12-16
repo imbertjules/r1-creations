@@ -29,6 +29,11 @@
 - Appui sur le micro ou touche Entrée / Espace : même bascule (test bureau).
 - Molette : rien de réservé pour le moment.
 
+## Pas de case à cocher
+
+La carte n'a pas de liste : le bouton latéral ouvre et ferme la session d'écoute. Une case
+n'aurait rien à marquer, elle n'est donc pas ajoutée.
+
 ## Forme
 
 Textes affichés sans apostrophe ni forme élidée ; accents permis. Taille fixe 240 × 282 px.
