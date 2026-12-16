@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="verrou.css">
 </head>
 <body>
-<div id="ecran" data-etat="chargement" data-vue="liste" data-source="aucune" data-version="1.3.0">
+<div id="ecran" data-etat="chargement" data-vue="liste" data-source="aucune" data-version="1.4.0">
   <div id="barre"><i id="prog"></i></div>
 
   <header>
@@ -34,8 +34,24 @@
       </div>
       <h1 id="titre"></h1>
       <div class="regle"></div>
-      <div class="lab">reprise</div>
+      <div class="lab" id="reprise-lab">reprise</div>
       <p id="reprise"></p>
+      <div id="reponse" hidden>
+        <div class="lab" id="reponse-lab">réponse attendue</div>
+        <div id="rep-liste"></div>
+      </div>
+    </section>
+
+    <section id="vue-choix" hidden>
+      <div class="meta">
+        <span id="c-board" class="board"></span>
+        <span id="c-statut" class="statut"></span>
+        <span id="c-age" class="age"></span>
+      </div>
+      <h1 id="c-titre"></h1>
+      <div class="regle"></div>
+      <div class="lab">ta réponse</div>
+      <div id="c-liste"></div>
     </section>
 
     <section id="vue-detail" hidden>

@@ -15,10 +15,14 @@ est chiffré en AES-256-GCM (clé dérivée du code des cartes lu dans Vaultward
   - `reprise`      : motif de blocage ou prochain pas, tel qu'il est dans la carte
                      (dernier commentaire hors relance automatique, sinon description)
   - `detail`       : extrait plus long de la même source pour la fiche détail
+  - `choix`        : les réponses proposées par la carte (2 à 4), lues dans sa ligne
+                     « Choix : … » quand elle en a une et que la carte attend une
+                     décision ; liste vide sinon (la carte garde sa coche)
   - `maj_ts`       : date de dernière activité (epoch secondes), pour l'âge affiché
   - `relais`       : `{v, topic}` — sujet ntfy du relais des coches, vide si le relais
                      n'est pas configuré sur le fix (le nom du sujet ne vit que dans
-                     l'enveloppe chiffrée et dans /opt/data/secrets)
+                     l'enveloppe chiffrée et dans /opt/data/secrets). `v` = 2 : le
+                     relais sait recevoir l'option retenue, pas seulement la coche.
 
 Le script est en lecture seule sur les kanbans : il ne crée, ne modifie ni n'archive
 aucune carte. En cas d'échec de lecture, ou si le code des cartes n'est pas lisible
@@ -258,6 +262,125 @@ def extraire_reprise(tache: dict, show: dict) -> tuple[str, str, str, int]:
     return reprise, detail, source, date_ts
 
 
+# --- options de réponse -----------------------------------------------------
+
+RE_LIGNE_CHOIX = re.compile(
+    r"^\s*(?:[-*+]\s*)?[*_]{0,2}\s*Choix\s*[*_]{0,2}\s*:\s*[*_]{0,2}\s*(.+)$", re.I)
+RE_MARQUE_DEBUT = re.compile(r"^(?:\d{1,2}|[A-Da-d])[).]\s")
+RE_MARQUES = re.compile(r"(?:^|[\s;])((?:\d{1,2}|[A-Da-d])[).])\s*")
+RE_MARQUE_TETE = re.compile(r"^(?:\d{1,2}|[A-Da-d])[).]\s+")
+
+#: Nombre d'options montrées sur le r1 : au-delà, la carte renvoie au bouton de Pilotage.
+OPTIONS_MAX = 4
+OPTION_MAX_LEN = 200
+STATUTS_DECISION = ("blocked", "needs_input", "triage")
+
+
+def _nettoyer_option(texte: str) -> str:
+    t = " ".join(nettoyer_ligne(texte).split())
+    t = RE_MARQUE_TETE.sub("", t)
+    t = t.strip(" .;:,—-–")
+    if len(t) > OPTION_MAX_LEN:
+        t = couper(t, OPTION_MAX_LEN)
+    return t
+
+
+def _decouper_choix(reste: str) -> list[str]:
+    """Les morceaux d'une ligne « Choix : … », dans l'ordre, sans en inventer.
+
+    Un séparateur ne compte que s'il est **hors** des backticks : une option peut
+    contenir `` `controle-pr` `` ou une URL sans couper la liste.
+    """
+    reste = (reste or "").strip()
+    if not reste:
+        return []
+    for sep in ("|", " · ", " / ", " ; "):
+        parts = _decouper_hors_ticks(reste, sep)
+        if len(parts) >= 2:
+            return parts
+    if RE_MARQUE_DEBUT.match(reste):
+        marques = list(RE_MARQUES.finditer(reste))
+        if len(marques) >= 2:
+            parts = []
+            for i, m in enumerate(marques):
+                debut = m.end()
+                fin = marques[i + 1].start() if i + 1 < len(marques) else len(reste)
+                parts.append(reste[debut:fin])
+            return [p for p in parts if p.strip()]
+    entre = [m.strip() for m in re.findall(r"`([^`\n]+)`", reste) if m.strip()]
+    if len(entre) >= 2:
+        return entre
+    return []
+
+
+def _decouper_hors_ticks(reste: str, sep: str) -> list[str]:
+    """Découpe sur `sep` partout où il n'est pas à l'intérieur de backticks."""
+    parts: list[str] = []
+    dedans = False
+    debut = 0
+    i = 0
+    while i < len(reste):
+        if reste[i] == "`":
+            dedans = not dedans
+            i += 1
+            continue
+        if not dedans and reste.startswith(sep, i):
+            parts.append(reste[debut:i])
+            i += len(sep)
+            debut = i
+            continue
+        i += 1
+    parts.append(reste[debut:])
+    parts = [p.strip() for p in parts]
+    return [p for p in parts if p]
+
+
+def _sans_numerotation(options: list[str]) -> list[str]:
+    """Retire un « 1 » / « 2 » de tête quand toutes les options sont numérotées 1..n."""
+    if len(options) < 2:
+        return options
+    numeros = []
+    for option in options:
+        m = re.match(r"^(\d{1,2})\s+\S", option)
+        if not m:
+            return options
+        numeros.append(int(m.group(1)))
+    if numeros != list(range(1, len(options) + 1)):
+        return options
+    return [re.sub(r"^\d{1,2}\s+", "", option) for option in options]
+
+
+def options_de_carte(tache: dict, show: dict) -> list[str]:
+    """Les réponses proposées par une carte, telles qu'elles sont écrites dedans.
+
+    Une seule source : sa ligne « Choix : … », lue dans le corps de la carte puis dans
+    ses commentaires (le plus récent d'abord). Les formats des cartes du fix sont tous
+    acceptés : ``Choix : `1 ok` · `1 non` ``, ``Choix : oui | non``, ``Choix : A) … ; B) …``,
+    ``Choix : oui / non``. Aucune option inventée : sans ligne « Choix : » qui rende au
+    moins deux morceaux, la liste est vide et la carte garde sa coche.
+    """
+    textes = [tache.get("body") or ""]
+    for c in reversed(show.get("comments") or []):
+        if c.get("author") != "peremption":
+            textes.append(c.get("body") or "")
+    for texte in textes:
+        for brute in texte.splitlines():
+            m = RE_LIGNE_CHOIX.match(brute)
+            if not m:
+                continue
+            options: list[str] = []
+            vues: set[str] = set()
+            for brut in _decouper_choix(m.group(1)):
+                option = _nettoyer_option(brut)
+                if not option or option.lower() in vues:
+                    continue
+                vues.add(option.lower())
+                options.append(option)
+            if len(options) >= 2:
+                return _sans_numerotation(options)[:OPTIONS_MAX]
+    return []
+
+
 def nettoyer_titre(t: str) -> str:
     t = re.sub(r"`([^`]*)`", r"\1", t or "")
     t = re.sub(r"\*\*([^*]+)\*\*", r"\1", t)
@@ -359,6 +482,7 @@ def collecter() -> dict:
             "maj": datetime_paris(maj_ts),
             "reprise": reprise,
             "detail": detail,
+            "choix": options_de_carte(t, show) if t["status"] in STATUTS_DECISION else [],
             "source": source if reprise else "",
             "source_ts": date_src if reprise else 0,
         })
@@ -383,7 +507,7 @@ def collecter() -> dict:
         "comptes": {s: comptes_total[s] for s in STATUTS_OUVERTS if s in comptes_total},
         "boards": boards_ouverts,
         "exclues": exclues,
-        "relais": {"v": 1, "topic": sujet_relais()},
+        "relais": {"v": 2, "topic": sujet_relais()},
         "cartes": cartes,
     }
 

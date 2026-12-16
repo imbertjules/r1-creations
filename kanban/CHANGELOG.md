@@ -1,5 +1,26 @@
 # Historique — Kanban
 
+## 1.4.0 — 2026-12-16
+
+- **Répondre depuis la carte.** Une carte qui attend une décision et qui porte une ligne
+  « Choix : … » affiche maintenant ses options (2 à 4, telles qu'elles sont écrites dans
+  la carte) sous son titre, à la place du motif. Le bouton d'en-tête passe de « à faire »
+  à « répondre ».
+- Le **bouton latéral** ouvre la réponse sur une carte à choix (il coche toujours une
+  carte simple) ; la **molette** parcourt les options ; le **bouton latéral** envoie
+  l'option retenue ; au doigt, on touche l'option pour l'ouvrir, puis encore pour
+  l'envoyer ; l'appui long annule. La molette ne change plus de carte pendant qu'une
+  réponse est ouverte.
+- L'option retenue part par le **même sujet ntfy** que la coche, en message v2
+  (`{"v":2,"b","t","ts","c":"texte de l'option","i":n}`) : le relais écrit
+  « Réponse Jules : <option> — choisi sur le r1 le … », assigne et débloque la carte
+  comme pour une coche.
+- Une carte sans ligne « Choix : », ou dont le relevé ne porte pas `relais.v >= 2`, garde
+  exactement la coche de la 1.3.0 : un relais ancien lirait une réponse comme un « fait ».
+- La réponse envoyée reste marquée sur l'appareil (`r1.kanban.choix.v1`) : la carte
+  affiche « répondu » et l'option retenue en vert.
+- `kanban/outil/r1_kanban_rapport.py` écrit `choix` par carte et `relais.v = 2`.
+
 ## 1.3.0 — 2026-12-16
 
 - La coche ne reste plus sur le r1 : une carte **bloquée** cochée est publiée sur un

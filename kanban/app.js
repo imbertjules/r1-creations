@@ -5,18 +5,21 @@
   // La liste vient de data.json, publié chiffré (AES-256-GCM) à côté de cette page par
   // kanban/outil/r1_kanban_rapport.py (copie fix : /opt/data/scripts/r1_kanban_rapport.py).
   // Le code est demandé une fois ; la clé dérivée est gardée dans creationStorage.
-  // Molette : précédent / suivant (défile le texte en fiche détail).
-  // Bouton latéral : suivant en liste, retour à la liste en détail.
+  // Molette : précédent / suivant (défile le texte en fiche détail, choisit l'option en
+  // réponse).
+  // Bouton latéral : coche la carte simple, ouvre la réponse d'une carte à choix puis
+  // envoie l'option retenue.
   // Appui sur le corps : ouvre la fiche détail / retourne à la liste.
   // Appui sur une pastille : filtre tableau ou statut.
-  // Appui long : efface les filtres (liste) ou retourne à la liste (détail).
+  // Appui long : efface les filtres (liste), annule la réponse, retourne à la liste.
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
   var CLE_POSITION = PREFIXE + '.pos.v1';
   var CLE_COCHES = PREFIXE + '.coches.v1';
+  var CLE_CHOIX = PREFIXE + '.choix.v1';
   var DELAI = 8000;
   var APPUI_LONG_MS = 650;
 
@@ -35,8 +38,10 @@
     cartes: [],
     filtres: { board: 'tous', statut: 'tous' },
     coches: {},
+    choix: {},
     i: 0,
     vue: 'liste',
+    jOpt: 0,
     frais: false,
     lu: null,
     etat: 'chargement',
@@ -167,6 +172,13 @@
   function nettoyer(c) {
     function t(v) { return (v === null || v === undefined) ? '' : String(v); }
     function n(v) { var x = Number(v); return isFinite(x) ? x : 0; }
+    var choix = [];
+    if (Array.isArray(c.choix)) {
+      for (var i = 0; i < c.choix.length && choix.length < 4; i++) {
+        var o = t(c.choix[i]).replace(/\s+/g, ' ').trim();
+        if (o) choix.push(o);
+      }
+    }
     return {
       id: t(c.id),
       board: t(c.board),
@@ -175,6 +187,7 @@
       titre: t(c.titre),
       reprise: t(c.reprise),
       detail: t(c.detail),
+      choix: choix,
       source: t(c.source),
       source_ts: n(c.source_ts),
       maj_ts: n(c.maj_ts),
@@ -208,7 +221,8 @@
       comptes: j.comptes || {},
       boards: j.boards,
       exclues: j.exclues || {},
-      relais: (j.relais && typeof j.relais.topic === 'string') ? j.relais.topic : ''
+      relais: (j.relais && typeof j.relais.topic === 'string') ? j.relais.topic : '',
+      relaisV: (j.relais && Number(j.relais.v)) ? Number(j.relais.v) : 1
     };
     S.cartes = j.cartes.map(nettoyer);
     S.filtres = validerFiltres(S.filtres);
@@ -223,8 +237,14 @@
   }
 
   function pied() {
-    if (el.retour) el.retour.hidden = S.vue !== 'detail' || !S.data;
-    if (el.indice) el.indice.textContent = S.vue === 'detail' ? 'détail' : 'cartes';
+    if (el.retour) {
+      el.retour.hidden = S.vue === 'liste' || !S.data;
+      el.retour.textContent = S.vue === 'choix' ? 'annuler' : 'retour';
+    }
+    if (el.indice) {
+      el.indice.textContent = S.vue === 'detail' ? 'détail'
+        : (S.vue === 'choix' ? 'réponse' : 'cartes');
+    }
     if (!S.data) {
       if (S.etat === 'chargement') {
         el.etat.textContent = 'lecture des cartes';
@@ -236,6 +256,11 @@
         el.etat.textContent = 'aucune carte';
         el.footer.setAttribute('data-off', '1');
       }
+      return;
+    }
+    if (S.vue === 'choix') {
+      el.etat.textContent = 'bouton : envoyer';
+      el.footer.setAttribute('data-off', '0');
       return;
     }
     if (S.frais) {
@@ -306,9 +331,16 @@
     var c = v[S.i];
 
     el.message.hidden = true;
+    var options = optionsDe(c);
+    if (S.vue === 'choix' && !options.length) S.vue = 'liste';
     var enDetail = S.vue === 'detail';
-    el.vueListe.hidden = enDetail;
+    var enChoix = S.vue === 'choix';
+    if (enChoix && S.jOpt >= options.length) S.jOpt = 0;
+    el.ecran.setAttribute('data-vue', S.vue);
+    el.ecran.setAttribute('data-choix', (!enDetail && !enChoix && options.length) ? '1' : '0');
+    el.vueListe.hidden = enDetail || enChoix;
     el.vueDetail.hidden = !enDetail;
+    el.vueChoix.hidden = !enChoix;
 
     el.n.textContent = deux(S.i + 1);
     el.tot.textContent = String(v.length);
@@ -316,8 +348,17 @@
 
     var statut = labelStatut(c.statut, false);
     var age = ageTexte(c.maj_ts);
+    var reponse = reponseDe(c);
 
-    if (!enDetail) {
+    if (enChoix) {
+      el.cBoard.textContent = c.board || '?';
+      el.cStatut.textContent = statut || '?';
+      el.cStatut.setAttribute('data-s', c.statut);
+      el.cAge.textContent = age ? 'maj ' + age : '';
+      el.cTitre.textContent = c.titre || 'carte sans titre';
+      el.cTitre.setAttribute('data-fait', reponse ? '1' : '0');
+      remplirOptions(el.cListe, options, S.jOpt, reponse, true);
+    } else if (!enDetail) {
       el.mBoard.textContent = c.board || '?';
       el.mStatut.textContent = statut || '?';
       el.mStatut.setAttribute('data-s', c.statut);
@@ -325,6 +366,7 @@
       el.titre.textContent = c.titre || 'carte sans titre';
       el.reprise.textContent = c.reprise || 'pas de détail dans la carte';
       el.reprise.classList.toggle('vide', !c.reprise);
+      majReponse(c, options, reponse);
     } else {
       el.dBoard.textContent = c.board || '?';
       el.dStatut.textContent = statut || '?';
@@ -365,15 +407,166 @@
   }
 
   function majCase(c) {
+    var options = optionsDe(c);
+    var reponse = reponseDe(c);
     var fait = c ? estCochee(c) : false;
     if (el.case) {
       el.case.hidden = !c;
-      el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
-      el.case.setAttribute('aria-label', fait ? 'Décocher cette carte' : 'Cocher cette carte');
+      if (options.length) {
+        el.case.setAttribute('data-mode', 'choix');
+        el.case.setAttribute('aria-pressed', reponse ? 'true' : 'false');
+        el.case.setAttribute('aria-label', reponse ? 'Réponse déjà envoyée' : 'Répondre à cette carte');
+        if (el.caseLib) el.caseLib.textContent = reponse ? 'répondu' : 'répondre';
+      } else {
+        el.case.setAttribute('data-mode', 'coche');
+        el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
+        el.case.setAttribute('aria-label', fait ? 'Décocher cette carte' : 'Cocher cette carte');
+        if (el.caseLib) el.caseLib.textContent = fait ? 'fait' : 'à faire';
+      }
     }
-    if (el.caseLib) el.caseLib.textContent = fait ? 'fait' : 'à faire';
-    if (el.titre) el.titre.setAttribute('data-fait', (c && fait) ? '1' : '0');
-    if (el.dTitre) el.dTitre.setAttribute('data-fait', (c && fait) ? '1' : '0');
+    if (el.titre) el.titre.setAttribute('data-fait', (c && (fait || reponse)) ? '1' : '0');
+    if (el.dTitre) el.dTitre.setAttribute('data-fait', (c && (fait || reponse)) ? '1' : '0');
+  }
+
+  // --- réponses proposées par la carte ------------------------------------
+
+  // Une carte qui pose une question porte sa ligne « Choix : » ; le relevé en tire les
+  // options (2 à 4). Elles s'affichent sur la carte et se choisissent au bouton latéral
+  // (molette pour parcourir) ou au doigt, puis partent par le même canal que la coche.
+  // Le relais doit être en v2 : un relais ancien lirait une réponse comme un « fait ».
+
+  function optionsDe(c) {
+    if (!c || !c.choix || c.choix.length < 2) return [];
+    if (!STATUTS_DECISION[c.statut]) return [];
+    if (!(S.data && S.data.relaisV >= 2)) return [];
+    return c.choix;
+  }
+
+  function reponseDe(c) {
+    var k = cleCarte(c);
+    return (k && S.choix[k]) ? S.choix[k] : null;
+  }
+
+  function remplirOptions(conteneur, options, actif, reponse, dansPanneau) {
+    if (!conteneur) return;
+    conteneur.innerHTML = '';
+    options.forEach(function (texte, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'opt';
+      b.setAttribute('data-i', String(i));
+      if (dansPanneau && i === actif) b.setAttribute('data-on', '1');
+      if (reponse && Number(reponse.i) === i + 1) b.setAttribute('data-fait', '1');
+      var n = document.createElement('span');
+      n.className = 'opt-n';
+      n.textContent = String(i + 1);
+      var t = document.createElement('span');
+      t.className = 'opt-t';
+      t.textContent = texte;
+      b.appendChild(n);
+      b.appendChild(t);
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (R1Verrou.occupe()) return;
+        if (!dansPanneau) { ouvrirPanneau(i); return; }
+        if (S.jOpt !== i) { S.jOpt = i; render(); return; }
+        choisirOption(i);
+      });
+      conteneur.appendChild(b);
+    });
+  }
+
+  function majReponse(c, options, reponse) {
+    var montre = !!(c && options.length);
+    if (el.reponse) el.reponse.hidden = !montre;
+    if (el.repLab) el.repLab.textContent = reponse ? 'réponse envoyée' : 'réponse attendue';
+    if (montre) remplirOptions(el.repListe, options, -1, reponse, false);
+    else if (el.repListe) el.repListe.innerHTML = '';
+  }
+
+  function ouvrirPanneau(i) {
+    if (!S.data) return;
+    var v = vueCartes();
+    var c = v[S.i];
+    var options = optionsDe(c);
+    if (!options.length) return;
+    var reponse = reponseDe(c);
+    S.jOpt = (typeof i === 'number' && i >= 0 && i < options.length) ? i
+      : (reponse && reponse.i ? Math.min(reponse.i - 1, options.length - 1) : 0);
+    S.vue = 'choix';
+    render();
+  }
+
+  function fermerPanneau() {
+    if (S.vue !== 'choix') return;
+    S.vue = 'liste';
+    render();
+  }
+
+  function bougerOption(pas) {
+    var v = vueCartes();
+    var options = optionsDe(v[S.i]);
+    if (!options.length) return;
+    S.jOpt = (S.jOpt + pas + options.length) % options.length;
+    render();
+  }
+
+  function choisirOption(i) {
+    var v = vueCartes();
+    var c = v[S.i];
+    if (!c) return;
+    var options = optionsDe(c);
+    var texte = options[i];
+    if (!texte) return;
+    var k = cleCarte(c);
+    if (!k) return;
+    S.choix[k] = { i: i + 1, texte: texte, quand: Date.now() };
+    ecrire(CLE_CHOIX, enc(JSON.stringify(S.choix)));
+    S.vue = 'liste';
+    render();
+    envoyerReponse(c, i, texte);
+  }
+
+  function envoyerReponse(c, i, texte) {
+    var sujet = sujetRelais();
+    var corps = JSON.stringify({
+      v: 2, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000), c: texte, i: i + 1
+    });
+    if (!sujet) { dire('réponse gardée sur le r1'); return; }
+    dire('envoi au fix…');
+    fetch(NTFY + '/' + encodeURIComponent(sujet), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Title': 'r1 réponse',
+        'X-Priority': '3'
+      },
+      body: corps
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      S.dernierEnvoi = { b: c.board, t: c.id, choix: i + 1, texte: texte, ok: true, quand: Date.now() };
+      render();
+      dire('réponse envoyée au fix');
+    }).catch(function () {
+      S.dernierEnvoi = { b: c.board, t: c.id, choix: i + 1, texte: texte, ok: false, quand: Date.now() };
+      render();
+      dire('relais injoignable');
+    });
+  }
+
+  function chargerChoix(brut) {
+    var txt = dec(brut);
+    if (!txt) return;
+    try {
+      var obj = JSON.parse(txt);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        for (var k in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k] && obj[k].texte) {
+            S.choix[k] = obj[k];
+          }
+        }
+      }
+    } catch (e) { /* stockage illisible : on repart à zéro */ }
   }
 
   function basculerCase() {
@@ -503,12 +696,14 @@
   // --- appui long ----------------------------------------------------------
 
   function texteAppuiLong() {
+    if (S.vue === 'choix') return 'relâche : annuler la réponse';
     if (S.vue === 'detail') return 'relâche : retour à la liste';
     return 'relâche : effacer les filtres';
   }
 
   function actionAppuiLong() {
-    if (S.vue === 'detail') fermerDetail();
+    if (S.vue === 'choix') fermerPanneau();
+    else if (S.vue === 'detail') fermerDetail();
     else effacerFiltres();
   }
 
@@ -544,10 +739,19 @@
     el.fStatut = $('f-statut');
     el.vueListe = $('vue-liste');
     el.vueDetail = $('vue-detail');
+    el.vueChoix = $('vue-choix');
     el.titre = $('titre');
     el.case = $('case');
     el.caseLib = $('case-lib');
     el.reprise = $('reprise');
+    el.reponse = $('reponse');
+    el.repLab = $('reponse-lab');
+    el.repListe = $('rep-liste');
+    el.cBoard = $('c-board');
+    el.cStatut = $('c-statut');
+    el.cAge = $('c-age');
+    el.cTitre = $('c-titre');
+    el.cListe = $('c-liste');
     el.mBoard = $('m-board');
     el.mStatut = $('m-statut');
     el.mAge = $('m-age');
@@ -566,18 +770,21 @@
     el.footer = document.querySelector('footer');
     el.appuiLong = $('appui-long');
 
-    // Appui sur la case : coche ou décoche la carte affichée.
+    // Appui sur la case : coche la carte affichée, ou ouvre ses réponses.
     if (el.case) el.case.addEventListener('click', function (ev) {
       ev.stopPropagation();
       if (R1Verrou.occupe()) return;
-      basculerCase();
+      var v = vueCartes();
+      if (S.data && optionsDe(v[S.i]).length) ouvrirPanneau();
+      else basculerCase();
     });
 
-    // Le mot « retour » du pied referme la fiche détail.
+    // Le mot « retour » du pied referme la fiche détail, « annuler » la réponse.
     if (el.retour) el.retour.addEventListener('click', function (ev) {
       ev.stopPropagation();
       if (R1Verrou.occupe()) return;
-      fermerDetail();
+      if (S.vue === 'choix') fermerPanneau();
+      else fermerDetail();
     });
 
     // Pastilles de filtre : elles ne déclenchent pas l'ouverture de la fiche.
@@ -590,23 +797,32 @@
       changerFiltre('statut');
     });
 
-    // Molette.
+    // Molette : carte suivante, défilement du détail, ou option suivante.
     window.addEventListener('scrollUp', function () {
       if (R1Verrou.occupe()) return;
-      if (S.vue === 'detail') defiler(-1);
+      if (S.vue === 'choix') bougerOption(-1);
+      else if (S.vue === 'detail') defiler(-1);
       else go(-1);
     });
     window.addEventListener('scrollDown', function () {
       if (R1Verrou.occupe()) return;
-      if (S.vue === 'detail') defiler(1);
+      if (S.vue === 'choix') bougerOption(1);
+      else if (S.vue === 'detail') defiler(1);
       else go(1);
     });
 
-    // Bouton latéral : coche ou décoche la carte affichée (la molette choisit).
+    // Bouton latéral : coche la carte simple, ouvre les réponses d'une carte à choix,
+    // envoie l'option retenue quand la réponse est ouverte.
     window.addEventListener('sideClick', function () {
       if (R1Verrou.occupe()) return;
-      if (S.data) basculerCase();
-      else if (S.etat === 'erreur') R1Verrou.recharger();
+      if (!S.data) {
+        if (S.etat === 'erreur') R1Verrou.recharger();
+        return;
+      }
+      if (S.vue === 'choix') { choisirOption(S.jOpt); return; }
+      var v = vueCartes();
+      if (optionsDe(v[S.i]).length) { ouvrirPanneau(); return; }
+      basculerCase();
     });
 
     // Appuis longs envoyés par le r1.
@@ -645,6 +861,7 @@
         if (S.etat === 'erreur') R1Verrou.recharger();
         return;
       }
+      if (S.vue === 'choix') return;
       if (S.vue === 'detail') fermerDetail();
       else ouvrirDetail();
     });
@@ -655,20 +872,24 @@
       var k = ev.key;
       if (k === 'ArrowDown') {
         ev.preventDefault();
-        if (S.vue === 'detail') defiler(1);
+        if (S.vue === 'choix') bougerOption(1);
+        else if (S.vue === 'detail') defiler(1);
         else go(1);
       } else if (k === 'ArrowUp') {
         ev.preventDefault();
-        if (S.vue === 'detail') defiler(-1);
+        if (S.vue === 'choix') bougerOption(-1);
+        else if (S.vue === 'detail') defiler(-1);
         else go(-1);
       } else if (k === ' ' || k === 'Spacebar' || k === 'Enter') {
         ev.preventDefault();
         if (!S.data) { if (S.etat === 'erreur') R1Verrou.recharger(); return; }
-        if (S.vue === 'detail') fermerDetail();
+        if (S.vue === 'choix') choisirOption(S.jOpt);
+        else if (S.vue === 'detail') fermerDetail();
         else ouvrirDetail();
       } else if (k === 'Escape' || k === 'Backspace') {
         ev.preventDefault();
-        if (S.vue === 'detail') fermerDetail();
+        if (S.vue === 'choix') fermerPanneau();
+        else if (S.vue === 'detail') fermerDetail();
       } else if (k === 'f' || k === 'F') {
         ev.preventDefault();
         changerFiltre('board');
@@ -677,7 +898,9 @@
         changerFiltre('statut');
       } else if (k === 'c' || k === 'C') {
         ev.preventDefault();
-        basculerCase();
+        var vc = vueCartes();
+        if (S.data && optionsDe(vc[S.i]).length) ouvrirPanneau();
+        else basculerCase();
       } else if (k === 'Home') {
         ev.preventDefault();
         S.i = 0;
@@ -727,8 +950,11 @@
     var pCoches = lire(CLE_COCHES).then(function (brut) {
       chargerCoches(brut);
     }).catch(function () {});
+    var pChoix = lire(CLE_CHOIX).then(function (brut) {
+      chargerChoix(brut);
+    }).catch(function () {});
 
-    Promise.all([pFiltres, pPos, pCoches]).then(function () {
+    Promise.all([pFiltres, pPos, pCoches, pChoix]).then(function () {
       R1Verrou.demarrer({
         prefixe: PREFIXE,
         url: DATA_URL,
@@ -775,7 +1001,10 @@
       pied: el.etat ? el.etat.textContent : null,
       coche: c ? estCochee(c) : false,
       coches: nombreCoches(),
-      relais: { pret: !!sujetRelais(), dernierEnvoi: S.dernierEnvoi },
+      options: c ? optionsDe(c) : [],
+      optionRetenue: S.vue === 'choix' ? S.jOpt + 1 : 0,
+      reponse: c ? reponseDe(c) : null,
+      relais: { pret: !!sujetRelais(), v: S.data ? S.data.relaisV : 0, dernierEnvoi: S.dernierEnvoi },
       case: el.case ? {
         hidden: !!el.case.hidden,
         pressed: el.case.getAttribute('aria-pressed'),

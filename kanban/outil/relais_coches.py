@@ -2,11 +2,20 @@
 """relais_coches.py — reporte sur le kanban Hermes les coches de la carte r1 « Kanban ».
 
 La page r1 est statique (GitHub Pages, sans backend) : elle ne peut rien écrire sur le
-fix. Quand Jules coche une carte, elle publie donc un message court sur un sujet ntfy
-privé, et ce démon l'applique au tableau Hermes :
+fix. Quand Jules coche une carte, ou retient une option sur une carte à choix, elle
+publie donc un message court sur un sujet ntfy privé, et ce démon l'applique au tableau
+Hermes :
 
     commentaire signé « Réponse Jules : … » (reponse_signee v2, par
     decisions_ouvertes.repondre), puis assignation de l'exécutant, puis déblocage.
+
+Deux messages sur le même sujet :
+
+    {"v":1,"b":"default","t":"t_…","ts":…}                    → « fait — coché sur le r1 »
+    {"v":2,"b":"default","t":"t_…","ts":…,"c":"…","i":2}      → « <option> — choisi sur le r1 »
+
+Dans le second cas, `c` est le texte de l'option telle qu'elle est écrite dans la carte
+(ligne « Choix : ») ; la page l'affiche, Jules la retient, le commentaire la reprend.
 
 Le nom du sujet n'existe qu'à deux endroits : ce fichier de configuration
 (/opt/data/secrets/relais-coches.json, 0600 hermes) et l'intérieur de
@@ -66,6 +75,9 @@ ATTENTE_FLUX = 120.0     # ntfy envoie un signe de vie toutes les 45 s
 
 BOARD_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 TASK_RE = re.compile(r"t_[A-Za-z0-9]{4,}")
+CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+#: Longueur maximale du texte d'option retenu (avant « — choisi sur le r1 le … »).
+OPTION_MAX_LEN = 200
 
 
 # ------------------------------------------------------------------ outils
@@ -175,7 +187,13 @@ def relever(sujet: str, depuis: str, attente: float = 25.0) -> list[dict]:
 
 
 def lire_coche(message: dict):
-    """(tableau, carte, horodatage) d'un message de coche, ou None si illisible."""
+    """(tableau, carte, horodatage, texte de l'option) d'un message, ou None si illisible.
+
+    Deux formes sur le même sujet :
+    - coche d'une carte simple : ``{"v":1,"b","t","ts"}`` — la réponse est « fait » ;
+    - réponse à une carte à choix : ``{"v":2,"b","t","ts","c":"texte de l'option","i":n}``
+      — ``c`` est le texte de l'option telle qu'elle est écrite dans la carte.
+    """
     try:
         corps = json.loads(message.get("message") or "")
     except ValueError:
@@ -188,20 +206,24 @@ def lire_coche(message: dict):
         quand = int(corps.get("ts") or 0)
     except (TypeError, ValueError):
         return None
+    choix = " ".join(str(corps.get("c") or "").split())
     if not BOARD_RE.fullmatch(board) or not TASK_RE.fullmatch(task):
         return None
     if not quand:
         return None
-    return board, task, quand
+    return board, task, quand, choix
 
 
-def appliquer(module, board: str, task: str, quand: int, simuler: bool):
+def appliquer(module, board: str, task: str, quand: int, choix: str, simuler: bool):
     """Écrit la réponse de Jules et débloque la carte (jamais deux fois)."""
     moment = dt.datetime.fromtimestamp(quand, PARIS).strftime("%d/%m/%Y à %H:%M")
-    choix = "fait — coché sur le r1 le %s" % moment
+    if choix:
+        texte = "%s — choisi sur le r1 le %s" % (choix, moment)
+    else:
+        texte = "fait — coché sur le r1 le %s" % moment
     if simuler:
-        return True, "simulation : « %s » sur %s/%s (rien écrit)" % (choix, board, task)
-    return module.repondre(board, task, choix, libre=True)
+        return True, "simulation : « %s » sur %s/%s (rien écrit)" % (texte, board, task)
+    return module.repondre(board, task, texte, libre=True)
 
 
 # ------------------------------------------------------------------ traitement
@@ -217,7 +239,12 @@ def traiter(message: dict, module, etat: dict, simuler: bool) -> None:
         etat["traites"].append(mid)
         journaliser("message %s ignoré : pas une coche lisible" % mid)
         return
-    board, task, quand = coche
+    board, task, quand, choix = coche
+    if choix and (len(choix) > OPTION_MAX_LEN or CONTROL_RE.search(choix)):
+        etat["traites"].append(mid)
+        journaliser("message %s refusé : option illisible (%d caractères)"
+                    % (mid, len(choix)))
+        return
     age = abs(time.time() - quand)
     if age > FENETRE:
         etat["traites"].append(mid)
@@ -229,7 +256,7 @@ def traiter(message: dict, module, etat: dict, simuler: bool) -> None:
         journaliser("message %s refusé : plus de %d coches par minute" % (mid, MAX_PAR_MINUTE))
         return
     try:
-        ok, detail = appliquer(module, board, task, quand, simuler)
+        ok, detail = appliquer(module, board, task, quand, choix, simuler)
     except Exception as exc:  # panne imprévue : on la dit, on ne rejoue pas
         ok, detail = False, "exception %s : %s" % (type(exc).__name__, str(exc)[:200])
     etat["traites"].append(mid)
