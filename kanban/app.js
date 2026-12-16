@@ -11,7 +11,7 @@
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste) ou retourne à la liste (détail).
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
@@ -41,12 +41,20 @@
     lu: null,
     etat: 'chargement',
     appuiLong: false,
-    posRestauree: false
+    posRestauree: false,
+    dernierEnvoi: null
   };
 
   var el = {};
   var minuteurLong = null;
+  var minuteurDire = null;
   var ignorerClicJusqua = 0;
+
+  // Relais des coches : la page publie la coche sur un sujet ntfy privé, dont le nom
+  // ne vit que dans l'enveloppe chiffrée de data.json ; le démon `relais_coches.py`
+  // du fix l'écoute et l'applique au kanban (réponse signée, assignation, déblocage).
+  var NTFY = 'https://ntfy.sh';
+  var STATUTS_DECISION = { blocked: 1, needs_input: 1, triage: 1 };
 
   function $(id) { return document.getElementById(id); }
 
@@ -199,7 +207,8 @@
       total: Number(j.total) || j.cartes.length,
       comptes: j.comptes || {},
       boards: j.boards,
-      exclues: j.exclues || {}
+      exclues: j.exclues || {},
+      relais: (j.relais && typeof j.relais.topic === 'string') ? j.relais.topic : ''
     };
     S.cartes = j.cartes.map(nettoyer);
     S.filtres = validerFiltres(S.filtres);
@@ -380,6 +389,49 @@
     else S.coches[k] = true;
     ecrire(CLE_COCHES, enc(JSON.stringify(S.coches)));
     majCase(c);
+    if (S.coches[k]) envoyerCoche(c);
+  }
+
+  // --- relais des coches vers le fix --------------------------------------
+
+  function sujetRelais() {
+    return (S.data && S.data.relais) ? String(S.data.relais) : '';
+  }
+
+  // Message court dans le pied : « coche envoyée au fix », puis retour au relevé.
+  function dire(texte) {
+    if (!el.etat) return;
+    el.etat.textContent = texte;
+    if (minuteurDire) clearTimeout(minuteurDire);
+    minuteurDire = setTimeout(function () { minuteurDire = null; pied(); }, 4000);
+  }
+
+  function envoyerCoche(c) {
+    var sujet = sujetRelais();
+    if (!c || !c.id) return;
+    if (!sujet) { dire('coche gardée sur le r1'); return; }
+    if (!STATUTS_DECISION[c.statut]) { dire('carte non bloquée : gardée sur le r1'); return; }
+    var corps = JSON.stringify({
+      v: 1, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000)
+    });
+    dire('envoi au fix…');
+    fetch(NTFY + '/' + encodeURIComponent(sujet), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Title': 'r1 coche',
+        'X-Priority': '3',
+        'X-Cache': 'no'
+      },
+      body: corps
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      S.dernierEnvoi = { b: c.board, t: c.id, ok: true, quand: Date.now() };
+      dire('coche envoyée au fix');
+    }).catch(function () {
+      S.dernierEnvoi = { b: c.board, t: c.id, ok: false, quand: Date.now() };
+      dire('relais injoignable');
+    });
   }
 
   function chargerCoches(brut) {
@@ -724,6 +776,7 @@
       pied: el.etat ? el.etat.textContent : null,
       coche: c ? estCochee(c) : false,
       coches: nombreCoches(),
+      relais: { pret: !!sujetRelais(), dernierEnvoi: S.dernierEnvoi },
       case: el.case ? {
         hidden: !!el.case.hidden,
         pressed: el.case.getAttribute('aria-pressed'),

@@ -16,6 +16,9 @@ est chiffré en AES-256-GCM (clé dérivée du code des cartes lu dans Vaultward
                      (dernier commentaire hors relance automatique, sinon description)
   - `detail`       : extrait plus long de la même source pour la fiche détail
   - `maj_ts`       : date de dernière activité (epoch secondes), pour l'âge affiché
+  - `relais`       : `{v, topic}` — sujet ntfy du relais des coches, vide si le relais
+                     n'est pas configuré sur le fix (le nom du sujet ne vit que dans
+                     l'enveloppe chiffrée et dans /opt/data/secrets)
 
 Le script est en lecture seule sur les kanbans : il ne crée, ne modifie ni n'archive
 aucune carte. En cas d'échec de lecture, ou si le code des cartes n'est pas lisible
@@ -67,6 +70,11 @@ else:
     DEFAUT_SORTIE = Path("/opt/data/workspace/r1-creations/kanban")
 RACINE_DEPOT = DEFAUT_SORTIE.parent
 PARIS = ZoneInfo("Europe/Paris")
+
+#: Sujet ntfy du relais des coches (nom privé, gardé dans /opt/data/secrets). Il est
+#: écrit **dans** le relevé, donc dans l'enveloppe chiffrée : jamais en clair dans le
+#: dépôt ni dans la page.
+CONFIG_RELAIS = Path(os.environ.get("RELAIS_COCHES_CONFIG", "/opt/data/secrets/relais-coches.json"))
 
 STATUTS_OUVERTS = ("blocked", "triage", "todo", "ready", "scheduled", "review", "running")
 PRIORITE_STATUT = {s: i for i, s in enumerate(STATUTS_OUVERTS)}
@@ -262,6 +270,19 @@ def datetime_paris(ts: int) -> str:
     return dt.datetime.fromtimestamp(ts, PARIS).isoformat(timespec="seconds")
 
 
+def sujet_relais() -> str:
+    """Le sujet du relais des coches, ou '' s'il n'est pas configuré.
+
+    Le relais (démon `relais_coches.py` sur le fix) écoute ce sujet et applique la
+    coche au kanban. Le nom n'est publié qu'à l'intérieur de l'enveloppe chiffrée.
+    """
+    try:
+        with open(CONFIG_RELAIS, "r", encoding="utf-8") as f:
+            return str(json.load(f).get("topic") or "").strip()
+    except (OSError, ValueError):
+        return ""
+
+
 def collecter() -> dict:
     boards = lire_boards()
     now = dt.datetime.now(PARIS)
@@ -362,6 +383,7 @@ def collecter() -> dict:
         "comptes": {s: comptes_total[s] for s in STATUTS_OUVERTS if s in comptes_total},
         "boards": boards_ouverts,
         "exclues": exclues,
+        "relais": {"v": 1, "topic": sujet_relais()},
         "cartes": cartes,
     }
 

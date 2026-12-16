@@ -1,5 +1,20 @@
 # Historique — Kanban
 
+## 1.3.0 — 2026-12-16
+
+- La coche ne reste plus sur le r1 : une carte **bloquée** cochée est publiée sur un
+  sujet ntfy privé, dont le nom n'existe qu'à l'intérieur de l'enveloppe chiffrée de
+  `data.json` (jamais en clair dans le dépôt ni dans la page). Le relais
+  `relais_coches.py` du fix écoute ce sujet et applique la coche au tableau Hermes :
+  commentaire signé « Réponse Jules : … », assignation de l'exécutant, déblocage.
+- Pied de page : « envoi au fix… », puis « coche envoyée au fix » (ou « relais
+  injoignable »). Une carte qui n'est pas en attente de décision (à faire, prête,
+  planifiée, en cours) reste locale : il n'y a rien à débloquer.
+- Décocher ne retire rien côté fix : un déblocage ne se défait pas. L'état local des
+  cases continue de vivre sous `r1.kanban.coches.v1`.
+- Le relevé porte le sujet du relais (`relais.topic`) ; `kanban/outil/r1_kanban_rapport.py`
+  le lit dans `/opt/data/secrets/relais-coches.json` et l'écrit dans l'enveloppe.
+
 ## 1.2.0 — 2026-12-16
 
 - Case à cocher sur la carte affichée (liste et fiche détail) : cocher / décocher au tactile

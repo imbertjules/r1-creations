@@ -1,9 +1,9 @@
 # Kanban — création r1
 
-- **Version :** 1.2.0
+- **Version :** 1.3.0
 - **Date :** 2026-12-16
 - **Adresse :** https://imbertjules.github.io/r1-creations/kanban/
-- **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/creation.json`, `kanban/VERSION`
+- **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
 - **QR :** `qr/kanban.html` (page plein écran) — contenu JSON dans `qr/kanban.json`
 
 ## Ce que fait la carte
@@ -27,16 +27,29 @@ dans `data.json`, ne quitte pas l'appareil et n'est pas publié.
 
 ## Ce que devient une réponse cochée
 
-Rien ne redescend automatiquement vers Hermès : la page est statique (GitHub Pages, sans
-backend), donc une case cochée reste dans le stockage local du navigateur du r1, sur cet
-appareil. La réponse officielle à une décision Hermès reste le commentaire signé
-« Réponse Jules : … » donné par le bouton de Pilotage, qui seul débloque et assigne la carte.
+Une carte **bloquée** (ou à trier) cochée part au fix par un relais : la page publie
+un message court sur un sujet ntfy privé, le démon `relais_coches.py` du fix l'écoute
+et applique la coche au tableau Hermes — commentaire signé « Réponse Jules : fait —
+coché sur le r1 le … » (`reponse_signee` v2), assignation de l'exécutant, puis
+déblocage. Latence mesurée : quelques secondes (relevé du sujet toutes les 3 s).
 
-Pour relier un jour la case à Hermès, il faudrait un canal d'écriture ou un relevé : par
-exemple un petit service qui reçoit l'état des cases et l'écrit dans le journal des réponses,
-ou un relevé exporté par la carte et lu sur le fix. Aucun de ces canaux n'est branché
-aujourd'hui ; la passerelle assistant du r1 (`PluginMessageHandler`, utilisée par Spotify et
-Appel) parle à l'assistant du r1, pas au kanban Hermès.
+- Le nom du sujet n'existe qu'à deux endroits : `/opt/data/secrets/relais-coches.json`
+  (0600 hermes) sur le fix, et l'intérieur de `kanban/data.json`, qui est chiffré
+  AES-256-GCM. Il n'apparaît en clair ni dans le dépôt ni dans la page : sans le code
+  des cartes, on ne peut ni le lire ni publier dessus.
+- Le relais n'agit que sur un message de moins d'une heure, une seule fois par
+  message, six coches par minute au plus, et seulement si la carte est encore en
+  attente de décision : une coche rejouée ne débloque rien deux fois.
+- Une carte qui n'est pas en attente (à faire, prête, planifiée, en cours) reste
+  locale : il n'y a rien à débloquer, le pied de page le dit.
+- Décocher ne retire rien côté fix : un déblocage ne se défait pas.
+- Le bouton de Pilotage reste la voie pour **choisir une option** dans une carte de
+  décision : la coche dit « fait », elle ne choisit pas entre deux réponses.
+
+Service : `systemctl status relais-coches` sur le fix ; journal
+`/opt/data/logs/relais-coches.log` ; état (dernier message traité)
+`/opt/data/state/relais-coches.json`. Code : `/opt/data/scripts/relais_coches.py`,
+copie de travail dans `kanban/outil/`.
 
 ## Protection par code
 
