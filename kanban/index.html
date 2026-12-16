@@ -9,11 +9,14 @@
 <link rel="stylesheet" href="verrou.css">
 </head>
 <body>
-<div id="ecran" data-etat="chargement" data-vue="liste" data-source="aucune" data-version="1.1.0">
+<div id="ecran" data-etat="chargement" data-vue="liste" data-source="aucune" data-version="1.2.0">
   <div id="barre"><i id="prog"></i></div>
 
   <header>
     <span id="pos"><span id="n">--</span><span class="tot">/<span id="tot">--</span></span></span>
+    <button id="case" type="button" aria-pressed="false" aria-label="Cocher cette carte" hidden>
+      <span id="case-boite" aria-hidden="true"></span><span id="case-lib">à faire</span>
+    </button>
     <span id="indice">cartes</span>
   </header>
 
@@ -57,7 +60,7 @@
 
   <footer>
     <span id="etat"></span>
-    <span id="retour" hidden>retour</span>
+    <button id="retour" type="button" hidden>retour</button>
   </footer>
 
   <div id="appui-long" hidden></div>

@@ -11,11 +11,12 @@
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste) ou retourne à la liste (détail).
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
   var CLE_POSITION = PREFIXE + '.pos.v1';
+  var CLE_COCHES = PREFIXE + '.coches.v1';
   var DELAI = 8000;
   var APPUI_LONG_MS = 650;
 
@@ -33,6 +34,7 @@
     data: null,
     cartes: [],
     filtres: { board: 'tous', statut: 'tous' },
+    coches: {},
     i: 0,
     vue: 'liste',
     frais: false,
@@ -258,6 +260,7 @@
     el.ecran.setAttribute('data-source', S.frais ? 'reseau' : 'cache');
 
     if (!S.data) {
+      majCase(null);
       majPilules();
       el.n.textContent = '--';
       el.tot.textContent = '--';
@@ -277,6 +280,7 @@
     var v = vueCartes();
 
     if (!v.length) {
+      majCase(null);
       el.n.textContent = '--';
       el.tot.textContent = '0';
       el.prog.style.width = '0%';
@@ -325,8 +329,70 @@
       el.dTexte.classList.toggle('vide', !(c.detail || c.reprise));
     }
 
+    majCase(c);
     setEtat('pret');
     pied();
+  }
+
+  // --- cases cochées (gardées localement) --------------------------------
+
+  function cleCarte(c) {
+    if (!c) return '';
+    if (c.id) return c.board + '/' + c.id;
+    return c.board + '/' + (c.titre || '');
+  }
+
+  function estCochee(c) {
+    var k = cleCarte(c);
+    return !!(k && S.coches[k]);
+  }
+
+  function nombreCoches() {
+    var n = 0;
+    for (var k in S.coches) {
+      if (Object.prototype.hasOwnProperty.call(S.coches, k) && S.coches[k]) n += 1;
+    }
+    return n;
+  }
+
+  function majCase(c) {
+    var fait = c ? estCochee(c) : false;
+    if (el.case) {
+      el.case.hidden = !c;
+      el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
+      el.case.setAttribute('aria-label', fait ? 'Décocher cette carte' : 'Cocher cette carte');
+    }
+    if (el.caseLib) el.caseLib.textContent = fait ? 'fait' : 'à faire';
+    if (el.titre) el.titre.setAttribute('data-fait', (c && fait) ? '1' : '0');
+    if (el.dTitre) el.dTitre.setAttribute('data-fait', (c && fait) ? '1' : '0');
+  }
+
+  function basculerCase() {
+    if (!S.data) return;
+    var v = vueCartes();
+    if (!v.length) return;
+    if (S.i >= v.length) S.i = 0;
+    if (S.i < 0) S.i = v.length - 1;
+    var c = v[S.i];
+    var k = cleCarte(c);
+    if (!k) return;
+    if (S.coches[k]) delete S.coches[k];
+    else S.coches[k] = true;
+    ecrire(CLE_COCHES, enc(JSON.stringify(S.coches)));
+    majCase(c);
+  }
+
+  function chargerCoches(brut) {
+    var txt = dec(brut);
+    if (!txt) return;
+    try {
+      var obj = JSON.parse(txt);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        for (var k in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k]) S.coches[k] = true;
+        }
+      }
+    } catch (e) { /* stockage illisible : on repart à zéro */ }
   }
 
   // --- navigation ----------------------------------------------------------
@@ -428,6 +494,8 @@
     el.vueListe = $('vue-liste');
     el.vueDetail = $('vue-detail');
     el.titre = $('titre');
+    el.case = $('case');
+    el.caseLib = $('case-lib');
     el.reprise = $('reprise');
     el.mBoard = $('m-board');
     el.mStatut = $('m-statut');
@@ -446,6 +514,20 @@
     el.retour = $('retour');
     el.footer = document.querySelector('footer');
     el.appuiLong = $('appui-long');
+
+    // Appui sur la case : coche ou décoche la carte affichée.
+    if (el.case) el.case.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (R1Verrou.occupe()) return;
+      basculerCase();
+    });
+
+    // Le mot « retour » du pied referme la fiche détail.
+    if (el.retour) el.retour.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (R1Verrou.occupe()) return;
+      fermerDetail();
+    });
 
     // Pastilles de filtre : elles ne déclenchent pas l'ouverture de la fiche.
     el.fTableau.addEventListener('click', function (ev) {
@@ -469,11 +551,10 @@
       else go(1);
     });
 
-    // Bouton latéral.
+    // Bouton latéral : coche ou décoche la carte affichée (la molette choisit).
     window.addEventListener('sideClick', function () {
       if (R1Verrou.occupe()) return;
-      if (S.vue === 'detail') fermerDetail();
-      else if (S.data) go(1);
+      if (S.data) basculerCase();
       else if (S.etat === 'erreur') R1Verrou.recharger();
     });
 
@@ -543,6 +624,9 @@
       } else if (k === 'g' || k === 'G') {
         ev.preventDefault();
         changerFiltre('statut');
+      } else if (k === 'c' || k === 'C') {
+        ev.preventDefault();
+        basculerCase();
       } else if (k === 'Home') {
         ev.preventDefault();
         S.i = 0;
@@ -589,8 +673,11 @@
       var n = parseInt(brut, 10);
       if (isFinite(n) && n >= 0) S.i = n;
     }).catch(function () {});
+    var pCoches = lire(CLE_COCHES).then(function (brut) {
+      chargerCoches(brut);
+    }).catch(function () {});
 
-    Promise.all([pFiltres, pPos]).then(function () {
+    Promise.all([pFiltres, pPos, pCoches]).then(function () {
       R1Verrou.demarrer({
         prefixe: PREFIXE,
         url: DATA_URL,
@@ -635,6 +722,13 @@
       reprise: c ? el.reprise.textContent : null,
       detailTexte: c ? el.dTexte.textContent : null,
       pied: el.etat ? el.etat.textContent : null,
+      coche: c ? estCochee(c) : false,
+      coches: nombreCoches(),
+      case: el.case ? {
+        hidden: !!el.case.hidden,
+        pressed: el.case.getAttribute('aria-pressed'),
+        libelle: el.caseLib ? el.caseLib.textContent : null
+      } : null,
       overflow: {
         docW: document.documentElement.scrollWidth,
         docH: document.documentElement.scrollHeight,

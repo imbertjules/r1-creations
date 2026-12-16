@@ -18,7 +18,7 @@ dossier, ses métadonnées `creation.json`, sa version et son QR.
 | En cours (`todo/`) | https://imbertjules.github.io/r1-creations/todo/ | 1.2.0 | 2026-12-16 |
 | Ventes (`ventes/`) | https://imbertjules.github.io/r1-creations/ventes/ | 1.1.0 | 2026-12-15 |
 | Album (`album/`) | https://imbertjules.github.io/r1-creations/album/ | 1.0.0 | 2026-12-15 |
-| Kanban (`kanban/`) | https://imbertjules.github.io/r1-creations/kanban/ | 1.1.0 | 2026-12-15 |
+| Kanban (`kanban/`) | https://imbertjules.github.io/r1-creations/kanban/ | 1.2.0 | 2026-12-16 |
 
 Le manifeste `creations.json` est la liste machine : pour chaque création, `id`, `title`, `url`,
 `description`, `iconUrl`, `themeColor`, `version`, `date`. Chaque dossier porte aussi
@@ -78,9 +78,12 @@ appui sur le nom de page = change de page.
 
 Les cartes ouvertes des tableaux Hermes kanban du fix, une par écran : tableau, statut, titre,
 âge de mise à jour, et motif de blocage ou prochain pas. Deux filtres combinables en haut, appui
-long pour les effacer, appui pour ouvrir la fiche détail. Les données sont chiffrées dans
-`kanban/data.json`, écrites par `kanban/outil/r1_kanban_rapport.py` (lecture seule via la CLI
-Hermes du conteneur). Molette = précédent/suivant ; bouton latéral = suivant ou retour.
+long pour les effacer, appui pour ouvrir la fiche détail. Une case à cocher dans l'entête
+marque la carte affichée : appui sur la case, bouton latéral ou touche `c`, état gardé
+localement dans `creationStorage` (clé `r1.kanban.coches.v1`, jamais dans `data.json`). Les
+données sont chiffrées dans `kanban/data.json`, écrites par `kanban/outil/r1_kanban_rapport.py`
+(lecture seule via la CLI Hermes du conteneur). Molette = précédent/suivant ; bouton latéral =
+cocher/décocher ; appui sur le corps = fiche détail / retour.
 
 ### spotify/ — Spotify
 

@@ -1,5 +1,19 @@
 # Historique — Kanban
 
+## 1.2.0 — 2026-12-16
+
+- Case à cocher sur la carte affichée (liste et fiche détail) : cocher / décocher au tactile
+  (appui sur la case) ou à la molette + bouton latéral (la molette choisit la carte, le bouton
+  latéral bascule la case), touche `c` au clavier de bureau.
+- État des cases gardé localement dans `creationStorage` (repli `localStorage`), clé
+  `r1.kanban.coches.v1`, jamais dans `data.json` ni publié en clair. Une case cochée ne quitte
+  pas l'appareil : aucun retour automatique vers Hermès depuis la page statique.
+- Le titre de la carte cochée est barré et grisé, la case passe en accent et le libellé « fait ».
+- Le bouton latéral ne fait plus « carte suivante » en liste : il bascule la case ; la molette
+  reste la navigation, l'appui sur le corps ouvre / ferme toujours la fiche détail et le mot
+  `retour` du pied la referme.
+- Version visible dans `index.html` (`data-version`) et `app.js` (`VERSION`).
+
 ## 1.1.0 — 2026-12-15
 
 - Protection par code : `data.json` chiffré en AES-256-GCM (PBKDF2-HMAC-SHA256, 150 000
