@@ -206,3 +206,62 @@ footer[data-off="1"] {
 #ecran[data-etat="vide"] #titre {
   color: var(--dim);
 }
+
+/* ---- case a cocher du sujet affiche (entete) ---- */
+#case {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+#case[hidden] {
+  display: none;
+}
+
+#case-boite {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--dim);
+}
+
+#case[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+#case[aria-pressed="true"] #case-boite {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#case[aria-pressed="true"] #case-boite::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: -1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+#titre[data-fait="1"] {
+  color: var(--dim);
+  text-decoration: line-through;
+}

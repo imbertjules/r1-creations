@@ -15,7 +15,7 @@ dossier, ses métadonnées `creation.json`, sa version et son QR.
 |---|---|---|---|
 | Spotify (`spotify/`) | https://imbertjules.github.io/r1-creations/spotify/ | 1.0.0 | 2026-12-15 |
 | Appel (`ptt/`) | https://imbertjules.github.io/r1-creations/ptt/ | 1.0.0 | 2026-12-15 |
-| En cours (`todo/`) | https://imbertjules.github.io/r1-creations/todo/ | 1.1.0 | 2026-12-15 |
+| En cours (`todo/`) | https://imbertjules.github.io/r1-creations/todo/ | 1.2.0 | 2026-12-16 |
 | Ventes (`ventes/`) | https://imbertjules.github.io/r1-creations/ventes/ | 1.1.0 | 2026-12-15 |
 | Album (`album/`) | https://imbertjules.github.io/r1-creations/album/ | 1.0.0 | 2026-12-15 |
 | Kanban (`kanban/`) | https://imbertjules.github.io/r1-creations/kanban/ | 1.1.0 | 2026-12-15 |
@@ -60,7 +60,9 @@ Carte des sujets ouverts : un sujet par écran (titre, qui doit agir, âge, ce q
 suivant), compteur en haut, filtre « toi » / « tout » par la pastille. Les données sont chiffrées
 dans `todo/data.json`, écrites par `todo/outil/r1_todo_rapport.py` depuis une source privée
 hors dépôt (`/opt/data/r1-creations-prive/todo/data.json`). Molette = précédent/suivant ;
-bouton latéral ou appui sur le corps = suivant.
+bouton latéral ou appui sur la case = cocher/décocher le sujet affiché (état gardé localement
+dans `creationStorage`, clé `r1.todo.coches.v1`, jamais dans `data.json`) ; appui sur le corps =
+suivant ; touche `c` au clavier de bureau.
 
 ### ventes/ — Ventes
 

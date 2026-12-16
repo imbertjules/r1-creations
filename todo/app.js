@@ -7,12 +7,15 @@
   // Le filtre bascule entre ce qui attend toi et tout.
   // Cache : la derniere liste connue est gardee dans creationStorage.
 
+  var VERSION = '1.2.0';
   var DATA_URL = 'data.json';
   var KEY_MODE = 'r1.todo.mode.v1';
+  var KEY_COCHES = 'r1.todo.coches.v1';
 
   var S = {
     liste: [],
     mode: 'toi',
+    coches: {},
     i: 0,
     maj: null,
     lu: null,
@@ -141,6 +144,8 @@
       el.geste.textContent = S.liste.length
         ? 'appuie sur le filtre en haut'
         : 'verifie le reseau, puis rouvre';
+      if (el.case) el.case.hidden = true;
+      if (el.titre) el.titre.setAttribute('data-fait', '0');
       setEtat('vide');
       pied();
       return;
@@ -161,6 +166,8 @@
     el.age.textContent = s.age || '';
     el.manque.textContent = s.manque || 'rien de note';
     el.geste.textContent = s.geste || 'rien de note';
+    if (el.case) el.case.hidden = false;
+    majCase(s);
 
     setEtat('pret');
     pied();
@@ -183,6 +190,60 @@
   }
 
   // --- chargement ---------------------------------------------------------
+
+  function cleSujet(s) {
+    return (s && (s.id || s.titre)) ? String(s.id || s.titre) : '';
+  }
+
+  function estCoche(s) {
+    var k = cleSujet(s);
+    return !!(k && S.coches[k]);
+  }
+
+  function nombreCoches() {
+    var n = 0;
+    for (var k in S.coches) {
+      if (Object.prototype.hasOwnProperty.call(S.coches, k) && S.coches[k]) n += 1;
+    }
+    return n;
+  }
+
+  function majCase(s) {
+    var fait = estCoche(s);
+    if (el.case) {
+      el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
+      el.case.setAttribute('aria-label', fait ? 'Décocher ce sujet' : 'Cocher ce sujet');
+    }
+    if (el.caseLib) el.caseLib.textContent = fait ? 'fait' : 'à faire';
+    if (el.titre) el.titre.setAttribute('data-fait', fait ? '1' : '0');
+  }
+
+  function basculerCase() {
+    var v = vue();
+    if (!v.length) return;
+    if (S.i >= v.length) S.i = 0;
+    if (S.i < 0) S.i = v.length - 1;
+    var s = v[S.i];
+    var k = cleSujet(s);
+    if (!k) return;
+    if (S.coches[k]) delete S.coches[k];
+    else S.coches[k] = true;
+    ecrire(KEY_COCHES, enc(JSON.stringify(S.coches)));
+    majCase(s);
+  }
+
+  function chargerCoches(brut) {
+    var txt = dec(brut);
+    if (!txt) return;
+    try {
+      var obj = JSON.parse(txt);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        for (var k in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k]) S.coches[k] = true;
+        }
+      }
+    } catch (e) { /* stockage illisible : on repart a zero */ }
+  }
 
   function appliquer(brut, frais, lu) {
     if (!brut || !brut.sujets || !brut.sujets.length) return false;
@@ -208,12 +269,21 @@
     el.age = $('age');
     el.manque = $('manque');
     el.geste = $('geste');
+    el.case = $('case');
+    el.caseLib = $('case-lib');
     el.etat = $('etat');
     el.footer = document.querySelector('footer');
 
     el.filtre.addEventListener('click', function (ev) {
       ev.stopPropagation();
       basculer();
+    });
+
+    // Appui sur la case : coche ou decoche le sujet affiche.
+    el.case.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (R1Verrou.occupe()) return;
+      basculerCase();
     });
 
     // Appui sur le corps : sujet suivant.
@@ -232,10 +302,10 @@
       go(1);
     });
 
-    // Bouton lateral.
+    // Bouton lateral : coche ou decoche le sujet affiche (molette pour choisir).
     window.addEventListener('sideClick', function () {
       if (R1Verrou.occupe()) return;
-      go(1);
+      basculerCase();
     });
 
     // Clavier, pour essayer dans un navigateur de bureau.
@@ -244,12 +314,18 @@
       if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); go(1); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); go(-1); }
       else if (ev.key === 'f' || ev.key === 'F') { ev.preventDefault(); basculer(); }
+      else if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); basculerCase(); }
       else if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); R1Verrou.recharger(); }
     });
 
     render();
 
-    // Le filtre choisi la fois derniere, puis le code et les donnees chiffrees.
+    // Les cases cochees et le filtre choisi la fois derniere.
+    lire(KEY_COCHES).then(function (brut) {
+      chargerCoches(brut);
+      render();
+    }).catch(function () {});
+
     lire(KEY_MODE).then(function (brut) {
       var m = dec(brut);
       if (m === 'toi' || m === 'tout') {
@@ -273,6 +349,7 @@
   window.__carte = function () {
     var v = vue();
     return {
+      version: VERSION,
       etat: S.etat,
       mode: S.mode,
       index: S.i,
@@ -282,7 +359,9 @@
       frais: S.frais,
       sujet: v[S.i] || null,
       titre: el.titre ? el.titre.textContent : null,
-      pied: el.etat ? el.etat.textContent : null
+      pied: el.etat ? el.etat.textContent : null,
+      coche: v[S.i] ? estCoche(v[S.i]) : false,
+      coches: nombreCoches()
     };
   };
 

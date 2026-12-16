@@ -1,7 +1,7 @@
 # En cours (todo) — création r1
 
-- **Version :** 1.1.0
-- **Date :** 2026-12-15
+- **Version :** 1.2.0
+- **Date :** 2026-12-16
 - **Adresse :** https://imbertjules.github.io/r1-creations/todo/
 - **Source :** `todo/index.html`, `todo/style.css`, `todo/app.js`, `todo/chiffrement.js`, `todo/verrou.js`, `todo/verrou.css`, `todo/data.json`, `todo/outil/r1_todo_rapport.py`, `todo/creation.json`, `todo/VERSION`
 - **QR :** `qr/todo.html` (page plein écran) — contenu JSON dans `qr/todo.json`
@@ -10,7 +10,12 @@
 
 Un sujet par écran : titre en grand, qui doit agir, âge, ce qui manque pour le clore, le geste
 suivant. Compteur en haut et filtre « toi » / « tout » par appui sur la pastille en haut à
-droite.
+droite. Une case à cocher dans l'entête, en haut de l'écran, marque le sujet comme fait : cocher ou décocher au
+tactile (appui sur la case) ou à la molette + bouton latéral (la molette choisit le sujet, le
+bouton latéral bascule la case). Le titre coché est barré et grisé, la case passe en accent avec
+le libellé « fait ». L'état des cases est gardé localement dans `creationStorage` (repli
+`localStorage`) sous la clé `r1.todo.coches.v1`, encodé en base 64 comme le filtre ; il n'est
+jamais écrit dans `data.json` et ne quitte pas l'appareil.
 
 ## Protection par code
 
@@ -40,9 +45,12 @@ sans toucher au fichier existant.
 ## Commandes
 
 - Molette haut / bas : précédent / suivant.
-- Bouton latéral ou appui sur le corps : sujet suivant.
+- Bouton latéral : coche / décoche le sujet affiché.
+- Appui sur la case en bas : coche / décoche le sujet affiché.
+- Appui sur le corps : sujet suivant.
 - Pastille en haut à droite : bascule filtre toi / tout.
-- Clavier (test bureau) : flèches, Espace, `f` pour le filtre, `R` pour recharger.
+- Clavier (test bureau) : flèches, Espace, `c` pour cocher / décocher, `f` pour le filtre, `R`
+  pour recharger.
 
 ## Forme
 
@@ -50,4 +58,4 @@ Français normal, avec accents et apostrophes. Taille fixe 240 × 282 px.
 
 ## Versionnage
 
-Tag git : `todo-v1.1.0`. L'historique détaillé est dans `CHANGELOG.md`.
+Tag git : `todo-v1.2.0`. L'historique détaillé est dans `CHANGELOG.md`.

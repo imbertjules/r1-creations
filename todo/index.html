@@ -9,11 +9,14 @@
 <link rel="stylesheet" href="verrou.css">
 </head>
 <body>
-<div id="ecran" data-etat="chargement">
+<div id="ecran" data-etat="chargement" data-version="1.2.0">
   <div id="barre"><i id="prog"></i></div>
 
   <header>
     <span id="pos"><span id="n">--</span><span class="tot">/<span id="tot">--</span></span></span>
+    <button id="case" type="button" aria-pressed="false" aria-label="Cocher ce sujet">
+      <span id="case-boite" aria-hidden="true"></span><span id="case-lib">à faire</span>
+    </button>
     <button id="filtre" data-on="toi" aria-label="Filtre">toi</button>
   </header>
 
