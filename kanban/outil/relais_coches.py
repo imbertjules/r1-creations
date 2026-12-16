@@ -14,11 +14,18 @@ Le nom du sujet n'existe qu'à deux endroits : ce fichier de configuration
 dans la page en clair : sans le code des cartes, on ne peut ni le lire ni publier
 dessus.
 
+Transport : une seule connexion tenue ouverte sur `https://ntfy.sh/<sujet>/json`
+(le serveur envoie chaque message dès sa publication, plus un signe de vie toutes les
+45 s). Rien n'est ouvert sur le fix, aucun port n'est exposé. Le message est gardé par
+ntfy douze heures : après une coupure, le relais reprend au dernier identifiant traité
+et rattrape ce qu'il a manqué.
+
 Garde-fous, dans cet ordre :
 
 - le message doit porter un tableau, une carte `t_…` et un horodatage de moins d'une
   heure (un message rejoué plus tard ne fait rien) ;
-- chaque identifiant de message n'est traité qu'une fois (état sur disque) ;
+- chaque identifiant de message n'est traité qu'une fois (état sur disque, écrit après
+  chaque message) ;
 - six coches au maximum par minute ;
 - `repondre` refuse de lui-même une carte qui n'est plus en attente (blocked /
   needs_input / triage) : une coche arrivée deux fois ne débloque rien deux fois ;
@@ -26,7 +33,7 @@ Garde-fous, dans cet ordre :
 
 Usage :
     relais_coches.py                # boucle (service systemd relais-coches)
-    relais_coches.py --une-passe    # traite ce qui attend, puis sort
+    relais_coches.py --une-passe    # un relevé immédiat, puis sortir
     relais_coches.py --simuler      # dit ce qu'il ferait, n'écrit rien
 """
 from __future__ import annotations
@@ -52,10 +59,10 @@ JOURNAL = Path(os.environ.get("RELAIS_COCHES_JOURNAL", "/opt/data/logs/relais-co
 NTFY = os.environ.get("RELAIS_COCHES_NTFY", "https://ntfy.sh").rstrip("/")
 
 PARIS = ZoneInfo("Europe/Paris")
-SONDAGE = 3.0            # secondes entre deux relevés du sujet
 FENETRE = 3600           # un message plus vieux qu'une heure n'est pas appliqué
 MAX_PAR_MINUTE = 6
 TRAITES_MAX = 200
+ATTENTE_FLUX = 120.0     # ntfy envoie un signe de vie toutes les 45 s
 
 BOARD_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 TASK_RE = re.compile(r"t_[A-Za-z0-9]{4,}")
@@ -108,7 +115,7 @@ def ecrire_etat(etat: dict) -> None:
     os.replace(tmp, ETAT)
 
 
-def module_file(): 
+def module_file():
     """Le module d'écriture des décisions (commentaire signé, assignation, déblocage)."""
     chemin = ICI / "decisions_ouvertes.py"
     if not chemin.is_file():
@@ -124,10 +131,32 @@ def module_file():
 
 # ------------------------------------------------------------------ messages
 
+def _adresse(sujet: str, depuis: str, mode: str = "") -> str:
+    return "%s/%s/json?%ssince=%s" % (NTFY, urllib.parse.quote(sujet), mode,
+                                      urllib.parse.quote(depuis))
+
+
+def flux(sujet: str, depuis: str, attente: float = ATTENTE_FLUX):
+    """Les messages du sujet au fil de l'eau : une seule connexion tenue ouverte."""
+    requete = urllib.request.Request(_adresse(sujet, depuis),
+                                     headers={"User-Agent": "relais-coches/1"})
+    with urllib.request.urlopen(requete, timeout=attente) as reponse:
+        for brute in reponse:
+            ligne = brute.decode("utf-8", "replace").strip()
+            if not ligne:
+                continue
+            try:
+                objet = json.loads(ligne)
+            except ValueError:
+                continue
+            if isinstance(objet, dict):
+                yield objet
+
+
 def relever(sujet: str, depuis: str, attente: float = 25.0) -> list[dict]:
-    """Les messages du sujet publiés depuis `depuis` (identifiant ou horodatage)."""
-    url = "%s/%s/json?poll=1&since=%s" % (NTFY, urllib.parse.quote(sujet), urllib.parse.quote(depuis))
-    requete = urllib.request.Request(url, headers={"User-Agent": "relais-coches/1"})
+    """Les messages déjà publiés depuis `depuis` (relevé unique, pour --une-passe)."""
+    requete = urllib.request.Request(_adresse(sujet, depuis, "poll=1&"),
+                                     headers={"User-Agent": "relais-coches/1"})
     with urllib.request.urlopen(requete, timeout=attente) as reponse:
         brut = reponse.read().decode("utf-8", "replace")
     messages = []
@@ -144,7 +173,7 @@ def relever(sujet: str, depuis: str, attente: float = 25.0) -> list[dict]:
     return messages
 
 
-def lire_coche(message: dict) -> tuple[str, str, int] | None:
+def lire_coche(message: dict):
     """(tableau, carte, horodatage) d'un message de coche, ou None si illisible."""
     try:
         corps = json.loads(message.get("message") or "")
@@ -165,7 +194,7 @@ def lire_coche(message: dict) -> tuple[str, str, int] | None:
     return board, task, quand
 
 
-def appliquer(module, board: str, task: str, quand: int, simuler: bool) -> tuple[bool, str]:
+def appliquer(module, board: str, task: str, quand: int, simuler: bool):
     """Écrit la réponse de Jules et débloque la carte (jamais deux fois)."""
     moment = dt.datetime.fromtimestamp(quand, PARIS).strftime("%d/%m/%Y à %H:%M")
     choix = "fait — coché sur le r1 le %s" % moment
@@ -174,7 +203,7 @@ def appliquer(module, board: str, task: str, quand: int, simuler: bool) -> tuple
     return module.repondre(board, task, choix, libre=True)
 
 
-# ------------------------------------------------------------------ boucle
+# ------------------------------------------------------------------ traitement
 
 def traiter(message: dict, module, etat: dict, simuler: bool) -> None:
     if message.get("event") != "message":
@@ -237,23 +266,34 @@ def main() -> int:
         journaliser("une passe : %d message(s) relevé(s)" % n)
         return 0
 
-    journaliser("relais démarré (sujet %d caractères, relevé toutes les %.0f s)"
-                % (len(conf["topic"]), SONDAGE))
-    erreurs = 0
+    journaliser("relais démarré (sujet de %d caractères, connexion tenue ouverte)"
+                % len(conf["topic"]))
+    attente = 2.0
     while True:
+        depuis = etat["dernier"] or str(int(time.time()) - 60)
         try:
-            une_passe(module, etat, a.simuler, conf["topic"])
-            if erreurs:
-                journaliser("sujet de nouveau joignable")
-            erreurs = 0
+            for message in flux(conf["topic"], depuis):
+                traiter(message, module, etat, a.simuler)
+                if message.get("id"):
+                    etat["dernier"] = str(message["id"])
+                    ecrire_etat(etat)
+                attente = 2.0
+            time.sleep(1)          # flux fermé proprement : on se rebranche
+        except urllib.error.HTTPError as exc:
+            # 429 = trop de requêtes côté ntfy : on laisse passer la minute.
+            delai = 60.0 if exc.code == 429 else attente
+            journaliser("sujet refusé (HTTP %s) — nouvel essai dans %.0f s" % (exc.code, delai))
+            time.sleep(delai)
+            attente = min(attente * 2, 60.0)
         except (urllib.error.URLError, OSError, TimeoutError) as exc:
-            erreurs += 1
-            if erreurs in (1, 10) or erreurs % 100 == 0:
-                journaliser("sujet injoignable (%s), %d échec(s) — nouvel essai dans %.0f s"
-                            % (type(exc).__name__, erreurs, SONDAGE * min(erreurs, 10)))
+            journaliser("sujet injoignable (%s) — nouvel essai dans %.0f s"
+                        % (type(exc).__name__, attente))
+            time.sleep(attente)
+            attente = min(attente * 2, 60.0)
         except Exception as exc:  # on ne meurt pas sur une erreur imprévue
             journaliser("erreur %s : %s" % (type(exc).__name__, str(exc)[:200]))
-        time.sleep(SONDAGE * (1 if erreurs == 0 else min(erreurs, 10)))
+            time.sleep(attente)
+            attente = min(attente * 2, 60.0)
 
 
 if __name__ == "__main__":

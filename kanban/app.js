@@ -420,8 +420,7 @@
       headers: {
         'Content-Type': 'application/json',
         'X-Title': 'r1 coche',
-        'X-Priority': '3',
-        'X-Cache': 'no'
+        'X-Priority': '3'
       },
       body: corps
     }).then(function (r) {
