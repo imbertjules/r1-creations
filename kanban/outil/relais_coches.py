@@ -100,6 +100,7 @@ def lire_etat() -> dict:
     except (OSError, ValueError):
         etat = {}
     etat.setdefault("dernier", "")
+    etat.setdefault("dernier_ts", 0)
     etat.setdefault("traites", [])
     etat.setdefault("journal", [])
     return etat
@@ -237,13 +238,23 @@ def traiter(message: dict, module, etat: dict, simuler: bool) -> None:
     journaliser("%s %s/%s — %s" % ("OK" if ok else "ECHEC", board, task, detail))
 
 
+def depuis_etat(etat: dict) -> str:
+    """Le point de reprise : un horodatage Unix (toujours valable), pas un identifiant."""
+    try:
+        quand = int(etat.get("dernier_ts") or 0)
+    except (TypeError, ValueError):
+        quand = 0
+    return str(quand or int(time.time()) - 60)
+
+
 def une_passe(module, etat: dict, simuler: bool, sujet: str) -> int:
-    depuis = etat["dernier"] or str(int(time.time()) - 60)
+    depuis = depuis_etat(etat)
     messages = relever(sujet, depuis)
     for message in messages:
         traiter(message, module, etat, simuler)
         if message.get("id"):
             etat["dernier"] = str(message["id"])
+            etat["dernier_ts"] = int(message.get("time") or time.time())
     if messages:
         ecrire_etat(etat)
     return len(messages)
@@ -270,12 +281,13 @@ def main() -> int:
                 % len(conf["topic"]))
     attente = 2.0
     while True:
-        depuis = etat["dernier"] or str(int(time.time()) - 60)
+        depuis = depuis_etat(etat)
         try:
             for message in flux(conf["topic"], depuis):
                 traiter(message, module, etat, a.simuler)
                 if message.get("id"):
                     etat["dernier"] = str(message["id"])
+                    etat["dernier_ts"] = int(message.get("time") or time.time())
                     ecrire_etat(etat)
                 attente = 2.0
             time.sleep(1)          # flux fermé proprement : on se rebranche
