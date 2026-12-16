@@ -27,6 +27,7 @@ CHIFFRE = "AES-256-GCM"
 KDF = "PBKDF2-HMAC-SHA256"
 ITERATIONS = 150000
 SEL_LEN = 16
+SEL_FICHIER = "sel.b64"
 IV_LEN = 12
 TAG_LEN = 16
 
@@ -52,8 +53,42 @@ def deriver(code: str, sel: bytes, iterations: int = ITERATIONS) -> bytes:
     return hashlib.pbkdf2_hmac("sha256", str(code).encode("utf-8"), sel, iterations, 32)
 
 
-def chiffrer_octets(clair: bytes, code: str, iterations: int = ITERATIONS) -> dict:
-    sel = secrets.token_bytes(SEL_LEN)
+def sel_de_carte(dossier, chemin_enveloppe=None) -> bytes:
+    """Sel stable d'une carte : le même à chaque réécriture de data.json.
+
+    Sans sel stable, chaque réécriture en fabriquait un neuf : la clé dérivée du
+    code changeait donc à chaque relevé, et la carte du r1 redemandait le code
+    (verrou.js oublie la clé mémorisée quand elle ne déchiffre plus).
+
+    Ordre : `dossier/sel.b64` s'il existe, sinon le sel de l'enveloppe déjà
+    publiée (`data.json`, pour ne pas invalider la clé déjà mémorisée sur le r1),
+    sinon un sel neuf — écrit dans `sel.b64` dans les deux derniers cas.
+    """
+    dossier = Path(dossier)
+    fichier = dossier / SEL_FICHIER
+    try:
+        sel = _b64d(fichier.read_text(encoding="ascii").strip())
+        if len(sel) == SEL_LEN:
+            return sel
+    except (OSError, ValueError):
+        pass
+    enveloppe = Path(chemin_enveloppe) if chemin_enveloppe else dossier / "data.json"
+    try:
+        publie = json.loads(enveloppe.read_text(encoding="utf-8")).get("sel")
+        sel = _b64d(publie)
+        if len(sel) != SEL_LEN:
+            raise ValueError("sel de taille inattendue")
+    except (OSError, ValueError, TypeError, AttributeError):
+        sel = secrets.token_bytes(SEL_LEN)
+    ecrire_atomique(fichier, _b64e(sel) + "\n")
+    return sel
+
+
+def chiffrer_octets(clair: bytes, code: str, iterations: int = ITERATIONS, sel: bytes | None = None) -> dict:
+    if sel is None:
+        sel = secrets.token_bytes(SEL_LEN)
+    if len(sel) != SEL_LEN:
+        raise ValueError("sel de taille inattendue")
     iv = secrets.token_bytes(IV_LEN)
     cle = deriver(code, sel, iterations)
     sortie = AESGCM(cle).encrypt(iv, clair, None)
@@ -82,14 +117,14 @@ def dechiffrer_octets(env: dict, code: str) -> bytes:
     return AESGCM(cle).decrypt(iv, ct + tag, None)
 
 
-def chiffrer_json(obj, code: str, iterations: int = ITERATIONS) -> str:
+def chiffrer_json(obj, code: str, iterations: int = ITERATIONS, sel: bytes | None = None) -> str:
     clair = json.dumps(obj, ensure_ascii=False, indent=1) + "\n"
-    env = chiffrer_octets(clair.encode("utf-8"), code, iterations)
+    env = chiffrer_octets(clair.encode("utf-8"), code, iterations, sel)
     return json.dumps(env, ensure_ascii=False, indent=1) + "\n"
 
 
-def chiffrer_texte(texte: str, code: str, iterations: int = ITERATIONS) -> str:
-    env = chiffrer_octets(texte.encode("utf-8"), code, iterations)
+def chiffrer_texte(texte: str, code: str, iterations: int = ITERATIONS, sel: bytes | None = None) -> str:
+    env = chiffrer_octets(texte.encode("utf-8"), code, iterations, sel)
     return json.dumps(env, ensure_ascii=False, indent=1) + "\n"
 
 

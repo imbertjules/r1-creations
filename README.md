@@ -47,6 +47,13 @@ demandé au premier affichage de la carte ; la clé dérivée est gardée dans
 dernière enveloppe chiffrée est gardée et relue avec la clé mémorisée, avec le pied orange
 « hors ligne ».
 
+**Le sel est stable par carte** (`todo/sel.b64`, `ventes/sel.b64`, `kanban/sel.b64`) : le même
+code donne donc toujours la même clé, et la clé mémorisée sur le r1 reste valable d'un relevé à
+l'autre. Avant le 16/12/2026, chaque réécriture tirait un sel neuf : la clé changeait à chaque
+publication, le r1 ne pouvait plus déchiffrer et redemandait le code à chaque fois.
+`outils/chiffrement.py` reprend le sel déjà publié dans `data.json` quand `sel.b64` n'existe
+pas encore, pour ne pas invalider la clé qu'un appareil a déjà en mémoire.
+
 Fichiers partagés, copiés dans chaque carte protégée et dans `_template/` :
 `chiffrement.js` (déchiffrement AES-GCM, WebCrypto ou repli JavaScript pur), `verrou.js` et
 `verrou.css` (écran de code 240 × 282 : clavier tactile, molette + bouton latéral, clavier de
