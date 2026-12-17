@@ -19,6 +19,8 @@ dossier, ses métadonnées `creation.json`, sa version et son QR.
 | Ventes (`ventes/`) | https://imbertjules.github.io/r1-creations/ventes/ | 1.2.0 | 2026-12-16 |
 | Album (`album/`) | https://imbertjules.github.io/r1-creations/album/ | 1.1.0 | 2026-12-16 |
 | Kanban (`kanban/`) | https://imbertjules.github.io/r1-creations/kanban/ | 1.2.0 | 2026-12-16 |
+| Sentry (`sentry/`) | https://imbertjules.github.io/r1-creations/sentry/ | 1.0.0 | 2026-12-17 |
+| Matomo (`matomo/`) | https://imbertjules.github.io/r1-creations/matomo/ | 1.0.0 | 2026-12-17 |
 
 Le manifeste `creations.json` est la liste machine : pour chaque création, `id`, `title`, `url`,
 `description`, `iconUrl`, `themeColor`, `version`, `date`. Chaque dossier porte aussi
@@ -32,14 +34,15 @@ r1-creations/
   index.html            page d'accueil GitHub Pages
   _template/            modèle de départ 240 × 282 (protégé par code)
   outils/               nouvelle_creation.py, qr_carte.py, maj_liste.py, commun.py,
-                        chiffrement.py, chiffrement.js, verrou.js, verrou.css
+                        chiffrement.py, chiffrement.js, verrou.js, verrou.css, coffre.py
   qr/                   pages QR plein écran (<id>.html, <id>.json, <id>.png, <id>.svg)
-  spotify/ ptt/ todo/ ventes/ album/ kanban/
+  spotify/ ptt/ todo/ ventes/ album/ kanban/ sentry/ matomo/
 ```
 
 ## Cartes protégées par code
 
-Les cartes qui contiennent des données personnelles (`todo/`, `ventes/`, `kanban/`) sont
+Les cartes qui contiennent des données personnelles (`todo/`, `ventes/`, `kanban/`, `sentry/`,
+`matomo/`) sont
 **chiffrées côté page** : `data.json` n'est plus le contenu en clair mais une enveloppe
 AES-256-GCM (PBKDF2-HMAC-SHA256, 150 000 itérations, sel 16 octets, IV 12 octets). Le code est
 demandé au premier affichage de la carte ; la clé dérivée est gardée dans
@@ -47,7 +50,8 @@ demandé au premier affichage de la carte ; la clé dérivée est gardée dans
 dernière enveloppe chiffrée est gardée et relue avec la clé mémorisée, avec le pied orange
 « hors ligne ».
 
-**Le sel est stable par carte** (`todo/sel.b64`, `ventes/sel.b64`, `kanban/sel.b64`) : le même
+**Le sel est stable par carte** (`todo/sel.b64`, `ventes/sel.b64`, `kanban/sel.b64`,
+`sentry/sel.b64`, `matomo/sel.b64`) : le même
 code donne donc toujours la même clé, et la clé mémorisée sur le r1 reste valable d'un relevé à
 l'autre. Avant le 16/12/2026, chaque réécriture tirait un sel neuf : la clé changeait à chaque
 publication, le r1 ne pouvait plus déchiffrer et redemandait le code à chaque fois.
@@ -93,6 +97,27 @@ localement dans `creationStorage` (clé `r1.kanban.coches.v1`, jamais dans `data
 données sont chiffrées dans `kanban/data.json`, écrites par `kanban/outil/r1_kanban_rapport.py`
 (lecture seule via la CLI Hermes du conteneur). Molette = précédent/suivant ; bouton latéral =
 cocher/décocher ; appui sur le corps = fiche détail / retour.
+
+### sentry/ — Sentry
+
+Les projets supervisés dans Sentry (organisation `jular`, région `de.sentry.io`) : un écran
+d'ensemble (projets suivis, état des clés de collecte, ce qui lit les DSN), puis un écran par
+projet. Les projets viennent des entrées `SENTRY_DSN_*` de Vaultwarden ; chaque clé de collecte
+est vérifiée par le script de chargement public de Sentry, sans envoyer d'événement. Les comptes
+d'erreurs ne s'affichent que si un jeton d'API Sentry est au coffre. Données chiffrées dans
+`sentry/data.json` et `sentry/etat.md.enc`, écrites par `sentry/outil/r1_sentry_rapport.py`.
+Molette = précédent/suivant ; bouton latéral ou appui sur la case = cocher/décocher le projet
+affiché (clé `r1.sentry.coches.v1`, jamais dans `data.json`) ; appui long = ensemble.
+
+### matomo/ — Matomo
+
+La fréquentation des sites suivis sur `matomo.idfluent.com` : un écran d'ensemble (visites,
+visiteurs et pages vues du jour, barres des 7 jours, hier, 7 jours comparés aux 7 d'avant,
+mois), puis un écran par site avec l'heure de la dernière visite. Données chiffrées dans
+`matomo/data.json` et `matomo/etat.md.enc`, écrites par `matomo/outil/r1_matomo_rapport.py`
+(session Matomo ouverte avec le compte lu dans Vaultwarden, lecture seule de l'API). Molette =
+précédent/suivant ; bouton latéral ou appui sur la case = cocher/décocher le site affiché (clé
+`r1.matomo.coches.v1`, jamais dans `data.json`) ; appui long = ensemble.
 
 ### spotify/ — Spotify
 
