@@ -1,5 +1,22 @@
 # Historique — Kanban
 
+## 1.5.0 — 2026-12-18
+
+- **En attente d'envoi.** Une réponse ou une coche n'est plus affichée « envoyée » avant
+  que le relais ait accepté le POST : la carte porte l'état « en attente d'envoi »
+  (libellé de la réponse, case « en attente », pied « en attente d'envoi »), et le choix
+  reste en place.
+- **File de renvoi** gardée en stockage local (`r1.kanban.file.v1`), une entrée par carte :
+  elle survit au rechargement de la page et repart seule au retour du réseau (`online`) et
+  au retour au premier plan (`visibilitychange`), ainsi qu'au chargement des cartes.
+- **Un seul POST à la fois**, avec un **délai maximal de 10 s** par envoi : au-delà, l'envoi
+  compte comme échoué et l'entrée reste dans la file. Un nouvel essai qui aboutit la retire
+  et la carte passe « réponse envoyée » ou « coche envoyée au fix ».
+- Décocher avant l'envoi retire l'entrée de la file ; un nouveau choix remplace l'entrée
+  en attente de la même carte.
+- Le code de la file vit dans `kanban/file_envoi.js` (sans DOM ni `window`, chargé avant
+  `app.js`) ; essai rejouable sans réseau : `kanban/essais/attente_envoi.mjs`.
+
 ## Relevé automatique — 2026-12-17
 
 - Source privée mise à jour par `kanban/outil/r1_kanban_releve.py` : lecture seule des cartes

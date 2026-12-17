@@ -1,9 +1,9 @@
 # Kanban — création r1
 
-- **Version :** 1.4.0
-- **Date :** 2026-12-16
+- **Version :** 1.5.0
+- **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/kanban/
-- **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
+- **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/file_envoi.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
 - **QR :** `qr/kanban.html` (page plein écran) — contenu JSON dans `qr/kanban.json`
 
 ## Ce que fait la carte
@@ -24,6 +24,25 @@ touche `c` au clavier de bureau. Le titre coché est barré et grisé, la case p
 avec le libellé « fait ». L'état des cases est gardé localement dans `creationStorage` (repli
 `localStorage`) sous la clé `r1.kanban.coches.v1`, encodé en base 64 ; il n'est jamais écrit
 dans `data.json`, ne quitte pas l'appareil et n'est pas publié.
+
+## En attente d'envoi : la file de renvoi
+
+Depuis la version 1.5.0, une coche ou une réponse n'est affichée « envoyée » que lorsque le
+relais a accepté le POST. Avant cela, la carte reste **« en attente d'envoi »** :
+
+- la coche ou l'option retenue est gardée dans une **file de renvoi** en stockage local
+  (`r1.kanban.file.v1`, même encodage base 64 que les autres clés) ; la carte affiche
+  « en attente d'envoi » (et la case « en attente » pour une coche) ;
+- la file est **reprise seule** au retour du réseau (`online`), au retour au premier plan
+  (`visibilitychange`) et au rechargement de la page ;
+- **un seul POST part à la fois**, et chaque envoi a un **délai maximal de 10 s** : au-delà,
+  l'envoi compte comme échoué et l'entrée reste dans la file ;
+- un nouvel essai qui aboutit retire l'entrée et la carte passe « réponse envoyée » (ou
+  « coche envoyée au fix ») ; décocher avant l'envoi retire l'entrée de la file.
+
+Le code de la file est dans `kanban/file_envoi.js` (sans DOM ni `window`) ; l'essai
+rejouable est `kanban/essais/attente_envoi.mjs` (`node kanban/essais/attente_envoi.mjs`,
+`fetch` simulé, sans réseau).
 
 ## Ce que devient une réponse cochée
 
