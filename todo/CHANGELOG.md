@@ -1,5 +1,15 @@
 # Historique — En cours (todo)
 
+## Relevé automatique — 2026-12-17
+
+- Source privée mise à jour par `todo/outil/r1_todo_releve.py` : lecture seule des cartes
+  ouvertes des tableaux Hermes (`jules`, `labess`, `vente`, `stores`, `usine`, `voxwrist`,
+  `prod`) et des PR AppGallery sur GitHub ; champs titre court, qui, attente, âge, manque,
+  geste.
+- Cron Hermès sans agent toutes les 15 min (`releve-todo-r1.sh`), sans appel au modèle ;
+  chiffrement avec le sel stable `todo/sel.b64` et publication de `todo/data.json`.
+- `r1_todo_rapport.py` reprend le sel stable et fait `git pull --rebase` avant le push.
+
 ## 1.2.0 — 2026-12-16
 
 - Case à cocher sur chaque sujet : cocher / décocher au tactile (appui sur la case) ou à la

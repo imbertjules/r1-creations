@@ -32,15 +32,24 @@ mémorisée. Aucun cache en clair n'est écrit. Le code des cartes est consigné
 ## Source des données
 
 La source en clair est privée, hors dépôt : `/opt/data/r1-creations-prive/todo/data.json`.
-Pour régénérer et publier :
+Elle est relevée automatiquement sur le fix par `todo/outil/r1_todo_releve.py` (copie en
+service : `/opt/data/scripts/r1_todo_releve.py`), lancé toutes les 15 min par un cron Hermès
+sans agent (`releve-todo-r1.sh`) — aucun appel au modèle.
+
+Le relevé lit en lecture seule les tableaux Hermes kanban : toutes les cartes ouvertes du
+tableau `jules`, et les cartes `blocked` / `triage` des tableaux `labess`, `vente`, `stores`,
+`usine`, `voxwrist` et `prod`. Il ajoute l'état GitHub des PR de renommage AppGallery. Chaque
+sujet sort avec : titre court, qui doit agir, attente (`jules` / `worker`), âge, ce qui manque
+et geste suivant. Ensuite `r1_todo_rapport.py` lit la source, chiffre avec le code lu dans
+Vaultwarden et le sel stable `todo/sel.b64`, et publie `todo/data.json` (enveloppe chiffrée).
 
 ```sh
-sudo -u hermes -i bash -c 'python3 /opt/data/workspace/r1-creations/todo/outil/r1_todo_rapport.py --publier'
+sudo -u hermes -i bash -c 'python3 /opt/data/workspace/r1-creations/todo/outil/r1_todo_releve.py --publier'
 ```
 
-Le générateur lit la source privée, chiffre avec le code lu dans Vaultwarden et n'écrit que
-`todo/data.json` (enveloppe chiffrée). En cas d'échec ou de code illisible, il sort en code 2
-sans toucher au fichier existant.
+Le cron emploie `/opt/data/scripts/releve-todo-r1.sh`. En cas d'échec de lecture ou de code
+illisible, la source et `todo/data.json` restent tels quels (code 2). Pour régénérer sans
+relire les tableaux : `todo/outil/r1_todo_rapport.py --publier`.
 
 ## Commandes
 

@@ -69,6 +69,9 @@ def publier(racine: Path) -> None:
     r = git("commit", "-m", "todo: relevé du " + dt.date.today().isoformat() + " (chiffré)")
     if r.returncode != 0:
         raise Echec("git commit : " + (r.stderr or r.stdout).strip()[:200])
+    r = git("pull", "--rebase", "origin", "main")
+    if r.returncode != 0:
+        raise Echec("git pull --rebase : " + (r.stderr or r.stdout).strip()[:300])
     r = git("push", "origin", "main")
     if r.returncode != 0:
         raise Echec("git push : " + (r.stderr or r.stdout).strip()[:300])
@@ -109,7 +112,7 @@ def main() -> int:
 
     sortie = Path(a.sortie)
     chemin = sortie / "data.json"
-    ecrire_atomique(chemin, ch.chiffrer_json(data, code))
+    ecrire_atomique(chemin, ch.chiffrer_json(data, code, sel=ch.sel_de_carte(sortie)))
     print(f"écrit : {chemin} (chiffré)")
     if a.publier:
         try:
