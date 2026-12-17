@@ -2,7 +2,7 @@
   "baseUrl": "https://imbertjules.github.io/r1-creations/",
   "defaultIconUrl": "https://github.com/imbertjules.png",
   "defaultThemeColor": "#FE5000",
-  "maj": "2026-12-16",
+  "maj": "2026-12-18",
   "creations": [
     {
       "id": "spotify",
@@ -11,8 +11,8 @@
       "description": "Telecommande Spotify pour r1 : lecture, pause, precedent, suivant.",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.0.0",
-      "date": "2026-12-15"
+      "version": "1.1.0",
+      "date": "2026-12-18"
     },
     {
       "id": "ptt",
@@ -31,8 +31,8 @@
       "description": "Tes sujets ouverts, un par ecran",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.2.0",
-      "date": "2026-12-16"
+      "version": "1.3.0",
+      "date": "2026-12-17"
     },
     {
       "id": "ventes",
@@ -61,7 +61,7 @@
       "description": "Les cartes ouvertes de l'usine, par tableau et par statut",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.2.0",
+      "version": "1.4.0",
       "date": "2026-12-16"
     }
   ]

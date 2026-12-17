@@ -19,9 +19,12 @@
   };
 
   var LABEL = { pause: 'Pause', resume: 'Lecture', next: 'Suivant', prev: 'Précédent', now: 'État' };
+  var VERSION = '1.1.0';
   var ACK_TIMEOUT = 12000;
+  var MAX_QUEUE = 20;
 
   var state = { mode: 'idle', playing: false, pending: null };
+  var queue = [];
   var ackTimer = 0;
   var el = {};
 
@@ -54,11 +57,25 @@
     el.toggle.innerHTML = '&#9654;';
   }
 
+  // En pause, le titre et l'artiste restent affichés : on ne remet le
+  // lecteur à "Rien en lecture" que lorsque Spotify dit qu'il ne joue rien.
+  function showPaused() {
+    state.playing = false;
+    el.toggle.innerHTML = '&#9654;';
+    setMode('paused');
+    if (!el.title.textContent || el.title.textContent === '—' || el.title.textContent === 'Rien en lecture') {
+      el.title.textContent = 'Titre inconnu';
+      el.artist.textContent = 'Spotify';
+    }
+  }
+
   function available() {
     return typeof PluginMessageHandler !== 'undefined';
   }
 
-  function send(kind) {
+  // Une seule commande à la fois : tant qu'une réponse n'est pas arrivée
+  // (ou le délai de 12 s écoulé), les commandes suivantes attendent leur tour.
+  function sendNow(kind) {
     if (!available()) {
       setMode('error');
       trace('refused', LABEL[kind], 'pas de canal assistant');
@@ -88,14 +105,29 @@
         state.pending = null;
         setMode('error');
         trace('timeout', LABEL[kind], 'sans réponse (12 s)');
+        drain();
       }
     }, ACK_TIMEOUT);
 
     return true;
   }
 
+  function drain() {
+    while (!state.pending && queue.length) {
+      if (sendNow(queue.shift())) return;
+    }
+  }
+
+  function send(kind) {
+    if (state.pending) {
+      if (queue.length < MAX_QUEUE) queue.push(kind);
+      return false;
+    }
+    return sendNow(kind);
+  }
+
   function toggle() {
-    if (state.mode === 'sending') return;
+    if (state.pending) return;
     send(state.playing ? 'pause' : 'resume');
   }
 
@@ -122,11 +154,7 @@
     return /(ne peu[xt]|impossible|pas possible|cannot|can't|pas d'acc|aucun acc|je n'ai pas|non autoris|pas de contr)/i.test(text);
   }
 
-  window.onPluginMessage = function (data) {
-    var pending = state.pending;
-    state.pending = null;
-    clearTimeout(ackTimer);
-
+  function handle(data, pending) {
     var parsed = parse(data);
     var obj = parsed.obj;
     var label = pending ? LABEL[pending] : 'Réponse';
@@ -144,9 +172,14 @@
         return;
       }
       if (obj.playing === false || obj.track === null) {
-        showIdle();
-        setMode('idle');
-        trace('accepted', label, pending === 'pause' ? 'acceptée — en pause' : 'acceptée — rien en lecture');
+        if (pending === 'now') {
+          showIdle();
+          setMode('idle');
+          trace('accepted', label, 'acceptée — rien en lecture');
+        } else {
+          showPaused();
+          trace('accepted', label, pending === 'pause' ? 'acceptée — en pause' : 'acceptée');
+        }
         return;
       }
       setMode(state.playing ? 'playing' : 'idle');
@@ -167,6 +200,14 @@
 
     setMode(state.playing ? 'playing' : 'idle');
     trace('answered', label, 'réponse vide');
+  }
+
+  window.onPluginMessage = function (data) {
+    var pending = state.pending;
+    state.pending = null;
+    clearTimeout(ackTimer);
+    handle(data, pending);
+    drain();
   };
 
   function init() {
@@ -200,7 +241,10 @@
       mode: state.mode,
       playing: state.playing,
       pending: state.pending,
+      queued: queue.length,
+      version: VERSION,
       title: el.title ? el.title.textContent : null,
+      artist: el.artist ? el.artist.textContent : null,
       traceCmd: el.tcmd ? el.tcmd.textContent : null,
       traceStatus: el.tst ? el.tst.textContent : null,
       traceKind: el.trace ? el.trace.getAttribute('data-kind') : null
