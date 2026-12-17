@@ -2,7 +2,7 @@
   "baseUrl": "https://imbertjules.github.io/r1-creations/",
   "defaultIconUrl": "https://github.com/imbertjules.png",
   "defaultThemeColor": "#FE5000",
-  "maj": "2026-12-16",
+  "maj": "2026-12-18",
   "creations": [
     {
       "id": "spotify",
@@ -28,11 +28,11 @@
       "id": "todo",
       "title": "En cours",
       "url": "https://imbertjules.github.io/r1-creations/todo/",
-      "description": "Tes sujets ouverts, un par ecran",
+      "description": "Tes sujets ouverts, un par écran",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.2.0",
-      "date": "2026-12-16"
+      "version": "1.4.0",
+      "date": "2026-12-18"
     },
     {
       "id": "ventes",
@@ -61,7 +61,7 @@
       "description": "Les cartes ouvertes de l'usine, par tableau et par statut",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.2.0",
+      "version": "1.4.0",
       "date": "2026-12-16"
     }
   ]

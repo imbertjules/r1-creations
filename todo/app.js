@@ -7,10 +7,12 @@
   // Le filtre bascule entre ce qui attend toi et tout.
   // Cache : la derniere liste connue est gardee dans creationStorage.
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var DATA_URL = 'data.json';
   var KEY_MODE = 'r1.todo.mode.v1';
   var KEY_COCHES = 'r1.todo.coches.v1';
+  var DELAI_RECHARGE = 15 * 60 * 1000;
+  var SEUIL_VIEUX = 7 * 60 * 60 * 1000;
 
   var S = {
     liste: [],
@@ -80,6 +82,23 @@
     return deux(d.getDate()) + '/' + deux(d.getMonth() + 1) + ' ' + deux(d.getHours()) + ' h';
   }
 
+  // Ancienneté d'un relevé ISO, en millisecondes (null si illisible).
+  function anciennete(iso) {
+    if (!iso || typeof iso !== 'string') return null;
+    var t = Date.parse(iso);
+    if (isNaN(t)) return null;
+    var ms = Date.now() - t;
+    return ms > 0 ? ms : 0;
+  }
+
+  // "9 h" ou "45 min" : âge lisible d'un relevé.
+  function duree(ms) {
+    var heures = Math.floor(ms / 3600000);
+    if (heures >= 1) return heures + ' h';
+    var minutes = Math.max(1, Math.floor(ms / 60000));
+    return minutes + ' min';
+  }
+
   // --- etat ---------------------------------------------------------------
 
   function vue() {
@@ -119,8 +138,14 @@
       return;
     }
     if (S.frais) {
-      el.etat.textContent = 'liste du ' + (court(S.maj) || maintenant());
-      el.footer.setAttribute('data-off', '0');
+      var ms = anciennete(S.maj);
+      if (ms !== null && ms > SEUIL_VIEUX) {
+        el.etat.textContent = 'relevé du ' + (court(S.maj) || maintenant()) + ' · il y a ' + duree(ms);
+        el.footer.setAttribute('data-off', '1');
+      } else {
+        el.etat.textContent = 'liste du ' + (court(S.maj) || maintenant());
+        el.footer.setAttribute('data-off', '0');
+      }
     } else {
       el.etat.textContent = 'hors ligne ' + (S.lu || court(S.maj) || '');
       el.footer.setAttribute('data-off', '1');
@@ -129,7 +154,7 @@
 
   // Les options entieres tiennent sur des lignes distinctes.
   function texteGeste(g) {
-    g = g || 'rien de note';
+    g = g || 'rien de noté';
     var m = /^réponds\s*:\s*(.+)$/.exec(g);
     if (m) {
       var items = m[1].split(' · ');
@@ -138,11 +163,12 @@
     return g;
   }
 
-  // Ajuste les tailles pour que titre, manque et geste soient visibles en entier.
+  // Ajuste les tailles sans jamais descendre sous 10 px ; si le sujet
+  // dépasse encore, il défile à la molette (voir defiler).
   function ajuster() {
     if (!el.corps || !el.titre || !el.texte) return;
     var corps = el.corps;
-    var tailles = [12.5, 12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5, 8];
+    var tailles = [12.5, 12, 11.5, 11, 10.5, 10];
     var titres = [16, 15, 14, 13, 12.5, 12];
     for (var i = 0; i < tailles.length; i++) {
       for (var j = 0; j < titres.length; j++) {
@@ -152,11 +178,29 @@
       }
     }
     el.titre.style.fontSize = '12px';
-    el.texte.style.fontSize = '8px';
+    el.texte.style.fontSize = '10px';
+  }
+
+  // Fait défiler un sujet trop long ; renvoie true si la molette a défilé.
+  function defiler(pas) {
+    if (!el.corps) return false;
+    var max = el.corps.scrollHeight - el.corps.clientHeight;
+    if (max <= 1) return false;
+    var avant = el.corps.scrollTop;
+    var cran = Math.max(12, Math.round(el.corps.clientHeight * 0.5));
+    if (pas > 0) {
+      if (avant >= max - 1) return false;
+      el.corps.scrollTop = Math.min(max, avant + cran);
+      return true;
+    }
+    if (avant <= 0) return false;
+    el.corps.scrollTop = Math.max(0, avant - cran);
+    return true;
   }
 
   function render() {
     var v = vue();
+    if (el.corps) el.corps.scrollTop = 0;
 
     if (!v.length) {
       el.n.textContent = '--';
@@ -171,7 +215,7 @@
         : 'la carte lit data.json';
       el.geste.textContent = S.liste.length
         ? 'appuie sur le filtre en haut'
-        : 'verifie le reseau, puis rouvre';
+        : 'vérifie le réseau, puis rouvre';
       if (el.case) el.case.hidden = true;
       if (el.titre) el.titre.setAttribute('data-fait', '0');
       setEtat('vide');
@@ -193,7 +237,7 @@
     el.pt.setAttribute('data-toi', s.attente === 'jules' ? '1' : '0');
     el.qui.textContent = s.qui || (s.attente === 'jules' ? 'toi' : 'worker');
     el.age.textContent = s.age || '';
-    el.manque.textContent = s.manque || 'rien de note';
+    el.manque.textContent = s.manque || 'rien de noté';
     el.geste.textContent = texteGeste(s.geste);
     if (el.case) el.case.hidden = false;
     majCase(s);
@@ -324,13 +368,15 @@
       go(1);
     });
 
-    // Molette.
+    // Molette : fait défiler un sujet long, sinon précédent / suivant.
     window.addEventListener('scrollUp', function () {
       if (R1Verrou.occupe()) return;
+      if (defiler(-1)) return;
       go(-1);
     });
     window.addEventListener('scrollDown', function () {
       if (R1Verrou.occupe()) return;
+      if (defiler(1)) return;
       go(1);
     });
 
@@ -343,12 +389,18 @@
     // Clavier, pour essayer dans un navigateur de bureau.
     window.addEventListener('keydown', function (ev) {
       if (R1Verrou.occupe()) return;
-      if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); go(1); }
-      else if (ev.key === 'ArrowUp') { ev.preventDefault(); go(-1); }
+      if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); if (!defiler(1)) go(1); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); if (!defiler(-1)) go(-1); }
       else if (ev.key === 'f' || ev.key === 'F') { ev.preventDefault(); basculer(); }
       else if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); basculerCase(); }
       else if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); R1Verrou.recharger(); }
     });
+
+    // Recharge la liste au retour au premier plan et toutes les 15 minutes.
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') R1Verrou.recharger();
+    });
+    setInterval(function () { R1Verrou.recharger(); }, DELAI_RECHARGE);
 
     window.addEventListener('resize', ajuster);
     render();
