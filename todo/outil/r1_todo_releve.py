@@ -691,13 +691,23 @@ def _sans_accents(t: str) -> str:
 
 RE_ELISION = re.compile(
     r"\b([cdjlmnst]) (un|une|autre|autres|est|il|elle|on|en|y|à|au|aux|ici|"
-    r"avant|après|entre|ou|avec)\b",
-    re.I,
+    r"avant|après|entre|ou|avec)\b"
 )
+
+#: Mots devant lesquels une lettre isolée est un nom, pas un article élidé.
+RE_AVANT_NOM = re.compile(r"(?:plan|option|variante|lot|étape|etape)\s+$", re.I)
 
 
 def soigner_francais(t: str) -> str:
-    return RE_ELISION.sub(lambda m: m.group(1) + "'" + m.group(2), t)
+    def _repl(m: re.Match[str]) -> str:
+        lettre = m.group(1)
+        if lettre != lettre.lower():
+            return m.group(0)
+        if RE_AVANT_NOM.search(t[:m.start()]):
+            return m.group(0)
+        return lettre + "'" + m.group(2)
+
+    return RE_ELISION.sub(_repl, t)
 
 
 def _norm_sig(t: str, chiffres: bool = True) -> str:
