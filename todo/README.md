@@ -54,6 +54,12 @@ Le cron emploie `/opt/data/scripts/releve-todo-r1.sh`. En cas d'échec de lectur
 illisible, la source et `todo/data.json` restent tels quels (code 2). Pour régénérer sans
 relire les tableaux : `todo/outil/r1_todo_rapport.py --publier`.
 
+Si le contenu est le même que celui du relevé déjà publié (hors date `maj`), rien n'est écrit
+ni commité : le dépôt ne grossit plus à chaque passage. Passé 6 h sans changement, le relevé
+est republié quand même, pour que la date affichée prouve qu'il tourne (`--battement HEURES`
+pour changer ce délai, `--forcer` pour republier tout de suite). La publication exige que la
+copie de travail soit sur `main` et ne commite que `todo/data.json`.
+
 ## Commandes
 
 - Molette haut / bas : précédent / suivant.

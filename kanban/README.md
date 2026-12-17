@@ -77,6 +77,12 @@ kanban ...`, sans jamais modifier une carte. Chaque carte ouverte porte tableau,
 `r1_kanban_rapport.py` lit la source, chiffre avec le code lu dans Vaultwarden et le sel stable
 `kanban/sel.b64`, et publie `kanban/data.json` (enveloppe AES-256-GCM).
 
+Si le contenu est le même que celui du relevé déjà publié (hors `genere` et `genere_ts`), rien
+n'est écrit ni commité : le dépôt ne grossit plus à chaque passage. Passé 6 h sans changement,
+le relevé est republié quand même, pour que la date affichée prouve qu'il tourne (`--battement
+HEURES` pour changer ce délai, `--forcer` pour republier tout de suite). La publication exige
+que la copie de travail soit sur `main` et ne commite que `kanban/data.json`.
+
 ```sh
 sudo -u hermes -i bash -c 'python3 /opt/data/workspace/r1-creations/kanban/outil/r1_kanban_releve.py --publier'
 ```
