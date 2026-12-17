@@ -46,6 +46,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+import urllib.request
 import tempfile
 from email.header import decode_header, make_header
 from pathlib import Path
@@ -529,19 +531,74 @@ def ecrire_atomique(chemin: Path, contenu: str) -> None:
         raise
 
 
+PAGES_DATA = os.environ.get(
+    "VENTES_PAGES_DATA", "https://imbertjules.github.io/r1-creations/ventes/data.json")
+ATTENTE_PAGES = int(os.environ.get("VENTES_ATTENTE_PAGES", "180"))
+
+
+def _pages_servi(donnees: bytes) -> tuple[bool, str]:
+    """Attend que GitHub Pages serve exactement `donnees` (cache contourne)."""
+    debut = time.monotonic()
+    attendu = json.loads(donnees.decode("utf-8")).get("iv")
+    dernier = "aucune reponse"
+    while True:
+        url = PAGES_DATA + ("&" if "?" in PAGES_DATA else "?") + "cb=" + str(int(time.time() * 1000))
+        try:
+            req = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                corps = r.read()
+            if corps == donnees:
+                return True, f"iv {attendu}"
+            try:
+                publie = json.loads(corps.decode("utf-8"))
+                dernier = f"iv servi {publie.get('iv')} au lieu de {attendu}"
+            except Exception:
+                dernier = f"contenu different ({len(corps)} octets)"
+        except Exception as e:  # noqa: BLE001
+            dernier = f"{type(e).__name__} : {e}"
+        if time.monotonic() - debut >= ATTENTE_PAGES:
+            return False, dernier
+        time.sleep(5)
+
+
 def publier(dossier: Path) -> None:
     def git(*a) -> subprocess.CompletedProcess:
         return subprocess.run(["git", "-C", str(dossier.parent), *a],
                               capture_output=True, text=True, timeout=120)
 
-    git("add", "ventes")
-    r = git("commit", "-m", "ventes: releve du " + dt.date.today().isoformat())
-    if r.returncode != 0 and "nothing to commit" not in (r.stdout + r.stderr):
-        raise Echec("commit refuse : " + (r.stderr or r.stdout).strip()[:160])
-    p = git("push", "origin", "HEAD:main")
-    if p.returncode != 0:
-        raise Echec("push refuse : " + (p.stderr or p.stdout).strip()[:160])
+    def detail(r: subprocess.CompletedProcess) -> str:
+        texte = " ".join((r.stderr or r.stdout or "").split())[:240]
+        if "Permission denied" in texte:
+            texte += " (droits refuses sur .git : proprietaire attendu hermes)"
+        return texte
 
+    r = git("add", "--", "ventes/data.json", "ventes/etat.md.enc")
+    if r.returncode != 0:
+        raise Echec("git add refuse : " + detail(r))
+    r = git("diff", "--cached", "--quiet")
+    if r.returncode == 0:
+        print("releve inchange : rien a committer")
+    else:
+        r = git("commit", "-m", "ventes: releve du " + dt.date.today().isoformat())
+        if r.returncode != 0:
+            raise Echec("commit refuse : " + detail(r))
+        r = git("pull", "--rebase", "origin", "main")
+        if r.returncode != 0:
+            git("rebase", "--abort")
+            raise Echec("pull --rebase refuse : " + detail(r))
+        r = git("push", "origin", "HEAD:main")
+        if r.returncode != 0:
+            raise Echec("push refuse : " + detail(r))
+        tete = git("rev-parse", "HEAD").stdout.strip()
+        dist = git("ls-remote", "origin", "refs/heads/main").stdout.split()
+        if not dist or dist[0] != tete:
+            raise Echec(f"origin/main ne porte pas le commit pousse {tete[:7]}")
+        print("pousse : " + tete[:7] + " sur origin/main")
+
+    ok, motif = _pages_servi((dossier / "data.json").read_bytes())
+    if not ok:
+        raise Echec(f"GitHub Pages n'a pas servi le nouveau data.json en {ATTENTE_PAGES} s ({motif})")
+    print(f"servi par GitHub Pages : data.json identique ({motif})")
 
 def resume(d: dict) -> str:
     p, t = d["periode"], d["totaux"]
@@ -588,8 +645,9 @@ def main() -> int:
         return 2
 
     sortie = Path(a.sortie)
-    ecrire_atomique(sortie / "data.json", ch.chiffrer_json(d, code))
-    ecrire_atomique(sortie / "etat.md.enc", ch.chiffrer_texte(etat_markdown(d, releve, exports, kp), code))
+    sel = ch.sel_de_carte(sortie)  # sel stable : la clé mémorisée sur le r1 reste valable
+    ecrire_atomique(sortie / "data.json", ch.chiffrer_json(d, code, sel=sel))
+    ecrire_atomique(sortie / "etat.md.enc", ch.chiffrer_texte(etat_markdown(d, releve, exports, kp), code, sel=sel))
     ancien = sortie / "etat.md"
     if ancien.exists():
         ancien.unlink()  # plus de version en clair dans le dossier publie
