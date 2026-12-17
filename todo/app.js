@@ -7,7 +7,7 @@
   // Le filtre bascule entre ce qui attend toi et tout.
   // Cache : la derniere liste connue est gardee dans creationStorage.
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var DATA_URL = 'data.json';
   var KEY_MODE = 'r1.todo.mode.v1';
   var KEY_COCHES = 'r1.todo.coches.v1';
@@ -127,6 +127,34 @@
     }
   }
 
+  // Les options entieres tiennent sur des lignes distinctes.
+  function texteGeste(g) {
+    g = g || 'rien de note';
+    var m = /^réponds\s*:\s*(.+)$/.exec(g);
+    if (m) {
+      var items = m[1].split(' · ');
+      if (items.length > 1) return 'réponds :\n' + items.join('\n');
+    }
+    return g;
+  }
+
+  // Ajuste les tailles pour que titre, manque et geste soient visibles en entier.
+  function ajuster() {
+    if (!el.corps || !el.titre || !el.texte) return;
+    var corps = el.corps;
+    var tailles = [12.5, 12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5, 8];
+    var titres = [16, 15, 14, 13, 12.5, 12];
+    for (var i = 0; i < tailles.length; i++) {
+      for (var j = 0; j < titres.length; j++) {
+        el.titre.style.fontSize = titres[j] + 'px';
+        el.texte.style.fontSize = tailles[i] + 'px';
+        if (corps.scrollHeight <= corps.clientHeight) return;
+      }
+    }
+    el.titre.style.fontSize = '12px';
+    el.texte.style.fontSize = '8px';
+  }
+
   function render() {
     var v = vue();
 
@@ -148,6 +176,7 @@
       if (el.titre) el.titre.setAttribute('data-fait', '0');
       setEtat('vide');
       pied();
+      ajuster();
       return;
     }
 
@@ -165,12 +194,13 @@
     el.qui.textContent = s.qui || (s.attente === 'jules' ? 'toi' : 'worker');
     el.age.textContent = s.age || '';
     el.manque.textContent = s.manque || 'rien de note';
-    el.geste.textContent = s.geste || 'rien de note';
+    el.geste.textContent = texteGeste(s.geste);
     if (el.case) el.case.hidden = false;
     majCase(s);
 
     setEtat('pret');
     pied();
+    ajuster();
   }
 
   function go(pas) {
@@ -263,7 +293,9 @@
     el.tot = $('tot');
     el.prog = $('prog');
     el.filtre = $('filtre');
+    el.corps = $('corps');
     el.titre = $('titre');
+    el.texte = $('texte');
     el.pt = $('pt');
     el.qui = $('qui');
     el.age = $('age');
@@ -318,6 +350,7 @@
       else if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); R1Verrou.recharger(); }
     });
 
+    window.addEventListener('resize', ajuster);
     render();
 
     // Les cases cochees et le filtre choisi la fois derniere.

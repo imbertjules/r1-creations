@@ -1,7 +1,7 @@
 # En cours (todo) — création r1
 
-- **Version :** 1.2.0
-- **Date :** 2026-12-16
+- **Version :** 1.3.0
+- **Date :** 2026-12-17
 - **Adresse :** https://imbertjules.github.io/r1-creations/todo/
 - **Source :** `todo/index.html`, `todo/style.css`, `todo/app.js`, `todo/chiffrement.js`, `todo/verrou.js`, `todo/verrou.css`, `todo/data.json`, `todo/outil/r1_todo_rapport.py`, `todo/creation.json`, `todo/VERSION`
 - **QR :** `qr/todo.html` (page plein écran) — contenu JSON dans `qr/todo.json`
@@ -9,7 +9,9 @@
 ## Ce que fait la carte
 
 Un sujet par écran : titre en grand, qui doit agir, âge, ce qui manque pour le clore, le geste
-suivant. Compteur en haut et filtre « toi » / « tout » par appui sur la pastille en haut à
+suivant. Les textes sont complets (aucune coupe ni « … »), les options de décision sont
+numérotées sur des lignes distinctes, et la taille du texte s'ajuste pour que tout tienne dans
+les 240 × 282 px. Compteur en haut et filtre « toi » / « tout » par appui sur la pastille en haut à
 droite. Une case à cocher dans l'entête, en haut de l'écran, marque le sujet comme fait : cocher ou décocher au
 tactile (appui sur la case) ou à la molette + bouton latéral (la molette choisit le sujet, le
 bouton latéral bascule la case). Le titre coché est barré et grisé, la case passe en accent avec
@@ -40,7 +42,8 @@ Le relevé lit en lecture seule les tableaux Hermes kanban : toutes les cartes o
 tableau `jules`, et les cartes `blocked` / `triage` des tableaux `labess`, `vente`, `stores`,
 `usine`, `voxwrist` et `prod`. Il ajoute l'état GitHub des PR de renommage AppGallery. Chaque
 sujet sort avec : titre court, qui doit agir, attente (`jules` / `worker`), âge, ce qui manque
-et geste suivant. Ensuite `r1_todo_rapport.py` lit la source, chiffre avec le code lu dans
+en entier et le geste réel à faire (options complètes, jamais un identifiant de carte). Deux
+cartes portant la même décision sont fusionnées en un seul sujet. Ensuite `r1_todo_rapport.py` lit la source, chiffre avec le code lu dans
 Vaultwarden et le sel stable `todo/sel.b64`, et publie `todo/data.json` (enveloppe chiffrée).
 
 ```sh
@@ -67,4 +70,4 @@ Français normal, avec accents et apostrophes. Taille fixe 240 × 282 px.
 
 ## Versionnage
 
-Tag git : `todo-v1.2.0`. L'historique détaillé est dans `CHANGELOG.md`.
+Tag git : `todo-v1.3.0`. L'historique détaillé est dans `CHANGELOG.md`.

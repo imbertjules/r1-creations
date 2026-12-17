@@ -34,14 +34,14 @@ body {
   height: 282px;
   display: flex;
   flex-direction: column;
-  padding: 0 10px 6px;
+  padding: 0 9px 5px;
   background: var(--bg);
 }
 
 /* ---- barre de position, pleine largeur ---- */
 #barre {
   height: 3px;
-  margin: 0 -10px 4px;
+  margin: 0 -9px 3px;
   background: var(--line);
 }
 
@@ -53,18 +53,19 @@ body {
   transition: width 0.2s ease;
 }
 
-/* ---- entete : compteur + filtre ---- */
+/* ---- entete : compteur, case, filtre ---- */
 header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 22px;
-  margin-bottom: 3px;
+  gap: 4px;
+  height: 18px;
+  margin-bottom: 2px;
 }
 
 #pos {
-  font-size: 20px;
-  font-weight: 300;
+  font-size: 15px;
+  font-weight: 400;
   line-height: 1;
   letter-spacing: 0.01em;
 }
@@ -75,13 +76,13 @@ header {
 
 #filtre {
   font-family: inherit;
-  font-size: 20px;
-  font-weight: 300;
+  font-size: 12px;
+  font-weight: 400;
   line-height: 1;
   letter-spacing: 0.01em;
-  height: 22px;
-  min-width: 54px;
-  padding: 0 6px;
+  height: 18px;
+  min-width: 40px;
+  padding: 0 5px;
   border: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
@@ -102,7 +103,8 @@ header {
 
 /* ---- corps : un sujet a la fois ---- */
 main {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -110,17 +112,13 @@ main {
 
 #titre {
   flex: 0 0 auto;
-  font-size: 22px;
-  font-weight: 300;
-  line-height: 1.05;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.1;
   letter-spacing: -0.01em;
   text-transform: lowercase;
   color: var(--text);
   margin-bottom: 2px;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .meta {
@@ -128,14 +126,15 @@ main {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 20px;
-  font-weight: 300;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 400;
   line-height: 1.15;
   letter-spacing: 0.01em;
   color: var(--dim);
   white-space: nowrap;
   overflow: hidden;
+  margin-bottom: 1px;
 }
 
 .meta .gauche {
@@ -146,12 +145,12 @@ main {
 
 .pt {
   display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 5px;
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
   border-radius: 0;
   background: var(--dim);
-  vertical-align: 2px;
+  vertical-align: 1px;
 }
 
 .pt[data-toi="1"] {
@@ -162,37 +161,55 @@ main {
   flex: 0 0 auto;
   height: 1px;
   background: var(--line);
-  margin: 5px 0 5px;
+  margin: 4px 0;
+}
+
+#texte {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--text);
 }
 
 .bloc {
-  flex: 0 0 auto;
-  font-size: 20px;
-  font-weight: 300;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  color: var(--text);
-  margin-bottom: 6px;
+  margin: 0 0 4px;
+}
+
+.bloc:last-child {
+  margin-bottom: 0;
 }
 
 .lab {
+  float: left;
+  margin-right: 4px;
+  font-size: 0.72em;
+  line-height: 1.66;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--dim);
-  margin-right: 6px;
 }
 
-.lab::after {
-  content: "·";
-  margin-left: 6px;
+.bloc.geste .lab {
+  color: var(--accent);
+}
+
+.txt {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* ---- pied : fraicheur de la liste ---- */
 footer {
-  height: 22px;
-  padding-top: 3px;
+  flex: 0 0 auto;
+  height: 13px;
+  padding-top: 2px;
   border-top: 1px solid var(--line);
-  font-size: 20px;
-  font-weight: 300;
-  line-height: 1;
+  font-size: 9.5px;
+  font-weight: 400;
+  line-height: 1.1;
   letter-spacing: 0.01em;
   color: var(--dim);
   white-space: nowrap;
@@ -211,15 +228,15 @@ footer[data-off="1"] {
 #case {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 5px;
+  gap: 3px;
+  height: 18px;
+  padding: 0 4px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--dim);
   font-family: inherit;
-  font-size: 16px;
-  font-weight: 300;
+  font-size: 11px;
+  font-weight: 400;
   line-height: 1;
   letter-spacing: 0.01em;
   text-transform: lowercase;
@@ -234,9 +251,9 @@ footer[data-off="1"] {
   position: relative;
   display: inline-block;
   flex: 0 0 auto;
-  width: 12px;
-  height: 12px;
-  border: 1.5px solid var(--dim);
+  width: 9px;
+  height: 9px;
+  border: 1.2px solid var(--dim);
 }
 
 #case[aria-pressed="true"] {
@@ -252,12 +269,12 @@ footer[data-off="1"] {
 #case[aria-pressed="true"] #case-boite::after {
   content: "";
   position: absolute;
-  left: 2px;
+  left: 1px;
   top: -1px;
-  width: 4px;
-  height: 8px;
+  width: 3px;
+  height: 6px;
   border: solid var(--bg);
-  border-width: 0 2px 2px 0;
+  border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
 

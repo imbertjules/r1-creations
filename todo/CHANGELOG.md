@@ -1,5 +1,20 @@
 # Historique — En cours (todo)
 
+## 1.3.0 — 2026-12-17
+
+- Textes complets : plus aucune troncature à 110/120 caractères ni « … » dans `manque` ou
+  `geste` ; les options de décision sont entières et affichées une par ligne.
+- Préfixes bruts retirés (« BLOCKED: », « EN ATTENTE DE JULES : », libellés d'état).
+- Geste réel pour chaque sujet : les options de la carte quand il y en a, sinon la décision ou
+  le geste concret (HUAWEI ID, code SMS, déploiement du contrôle, session itch.io + coffre à
+  déverrouiller) — jamais « réponds sur la carte board/t_xxx ».
+- Dédoublonnage : deux cartes portant la même décision (même titre + mêmes options ou même
+  manque) ne font qu'un sujet ; relevé du 17/12 : 19 cartes → 16 sujets.
+- Mise en page 240 × 282 adaptée : en-tête compact, labels « manque » / « geste », taille
+  ajustée automatiquement pour que titre, manque et geste restent visibles en entier, sans
+  débordement horizontal (URL coupée à la ligne).
+- Version visible dans `index.html` (`data-version`) et `app.js` (`VERSION`).
+
 ## Relevé automatique — 2026-12-17
 
 - Source privée mise à jour par `todo/outil/r1_todo_releve.py` : lecture seule des cartes
