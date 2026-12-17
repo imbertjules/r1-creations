@@ -1,5 +1,16 @@
 # Historique — Kanban
 
+## Relevé automatique — 2026-12-17
+
+- Source privée mise à jour par `kanban/outil/r1_kanban_releve.py` : lecture seule des cartes
+  ouvertes des tableaux Hermes (`jules`, `labess`, `vente`, `stores`, `usine`, `voxwrist`,
+  `prod`), sans modifier aucune carte.
+- Cron Hermès sans agent toutes les 15 min (`releve-kanban-r1.sh`, minutes 5, 20, 35 et 50),
+  sans appel au modèle ; chiffrement avec le sel stable `kanban/sel.b64` et publication de
+  `kanban/data.json`.
+- `r1_kanban_rapport.py` lit la source privée, reprend le sel stable et fait `git pull --rebase`
+  avant le push.
+
 ## 1.4.0 — 2026-12-16
 
 - **Répondre depuis la carte.** Une carte qui attend une décision et qui porte une ligne

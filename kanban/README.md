@@ -65,17 +65,28 @@ dépôt.
 
 ## Source des données
 
-`kanban/data.json` est écrit par `kanban/outil/r1_kanban_rapport.py` (copie fix :
-`/opt/data/scripts/r1_kanban_rapport.py`). Il lit les tableaux Hermes en lecture seule avec
-`docker exec -u hermes hermes /opt/hermes/.venv/bin/hermes kanban ...`, sans jamais modifier une
-carte, puis chiffre le relevé avec le code lu dans Vaultwarden. En cas d'échec de lecture ou de
-code illisible, il sort en code 2 sans toucher au `data.json` existant.
+La source en clair est privée, hors dépôt : `/opt/data/r1-creations-prive/kanban/data.json`.
+Elle est relevée automatiquement sur le fix par `kanban/outil/r1_kanban_releve.py` (copie en
+service : `/opt/data/scripts/r1_kanban_releve.py`), lancé toutes les 15 min par un cron Hermès
+sans agent (`releve-kanban-r1.sh`, minutes 5, 20, 35 et 50) — aucun appel au modèle.
+
+Le relevé lit en lecture seule les tableaux Hermes kanban (`jules`, `labess`, `vente`, `stores`,
+`usine`, `voxwrist`, `prod`) avec `docker exec -u hermes hermes /opt/hermes/.venv/bin/hermes
+kanban ...`, sans jamais modifier une carte. Chaque carte ouverte porte tableau, statut, titre,
+âge, motif ou prochain pas, options de réponse (`choix`) et le sujet du relais. Ensuite
+`r1_kanban_rapport.py` lit la source, chiffre avec le code lu dans Vaultwarden et le sel stable
+`kanban/sel.b64`, et publie `kanban/data.json` (enveloppe AES-256-GCM).
 
 ```sh
-sudo -u hermes -i bash -c 'python3 /opt/data/workspace/r1-creations/kanban/outil/r1_kanban_rapport.py --publier'
+sudo -u hermes -i bash -c 'python3 /opt/data/workspace/r1-creations/kanban/outil/r1_kanban_releve.py --publier'
 ```
 
-Options : `--simuler`, `--sortie CHEMIN`, `--publier`.
+En cas d'échec de lecture ou de code illisible, la source et `kanban/data.json` restent tels
+quels (code 2). Pour régénérer sans relire les tableaux : `kanban/outil/r1_kanban_rapport.py
+--publier`.
+
+Options : `--simuler`, `--source CHEMIN`, `--publier` (relevé) ; `--simuler`, `--source`,
+`--sortie CHEMIN`, `--publier` (rapport).
 
 ## Commandes
 
