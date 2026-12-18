@@ -190,7 +190,7 @@ main {
 .col .v,
 .col .j {
   display: block;
-  font-size: 9px;
+  font-size: 10px;
   text-align: center;
   color: var(--dim);
   font-variant-numeric: tabular-nums;
