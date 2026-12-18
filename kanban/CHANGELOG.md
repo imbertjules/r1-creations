@@ -1,5 +1,57 @@
 # Historique — Kanban
 
+## 1.8.0 — 2026-12-18
+
+- **Un appui long ne clique plus.** Après un appui long, le clic qui suit est avalé
+  quel que soit le bouton visé : plus de coche involontaire sur la case, de filtre
+  changé par une pastille ni de réponse envoyée par une option. Le corps de la carte
+  était déjà filtré ; la case, `tab.`, `statut`, `retour` et les options le sont aussi.
+- L'appui long garde son effet : effacer les filtres (liste), annuler la réponse ou
+  quitter la fiche détail.
+- Essai rejouable : `node kanban/essais/appui_long.mjs`.
+
+## 1.7.0 — 2026-12-18
+
+- **Relevé relu tout seul.** Le rechargement part au retour au premier plan
+  (`visibilitychange`) et toutes les 15 minutes : sur le r1, il n'y a pas de clavier
+  pour la touche `R`.
+- **Relevé ancien signalé.** Au-delà de 7 h sans nouveau relevé, le pied de page passe
+  en orange et affiche « relevé il y a N h » (calculé sur `genere_ts`), au lieu de la
+  date du relevé.
+- Essai rejouable : `node kanban/essais/releve_ancien.mjs`.
+
+## 1.6.0 — 2026-12-18
+
+- **Décocher prévient le fix.** Décocher une carte dont la coche est déjà partie envoie
+  un message d'annulation au relais (v3 `{"v":3,"b","t","ts"}` sur le même sujet privé).
+  Le relais écrit un commentaire « annulé sur le r1 le … » (auteur `relais`), **sans**
+  second déblocage : un déblocage déjà fait ne se défait pas.
+- Une annulation **sans coche préalable** (aucun commentaire « coché sur le r1 » /
+  « choisi sur le r1 » sur la carte) est ignorée. Les garde-fous du relais ne changent
+  pas : sujet privé, message de moins d'une heure, une seule fois par message, six par
+  minute.
+- Une carte décochée **avant** l'envoi sort toujours de la file sans message ; une
+  annulation en attente s'affiche « annulée » avec l'état « en attente d'envoi ».
+- Essai rejouable sans réseau : `kanban/essais/annulation.mjs` ; tests unitaires du
+  relais : `python3 -m unittest kanban/outil/test_relais_annulation.py -v`.
+
+## 1.5.0 — 2026-12-18
+
+- **En attente d'envoi.** Une réponse ou une coche n'est plus affichée « envoyée » avant
+  que le relais ait accepté le POST : la carte porte l'état « en attente d'envoi »
+  (libellé de la réponse, case « en attente », pied « en attente d'envoi »), et le choix
+  reste en place.
+- **File de renvoi** gardée en stockage local (`r1.kanban.file.v1`), une entrée par carte :
+  elle survit au rechargement de la page et repart seule au retour du réseau (`online`) et
+  au retour au premier plan (`visibilitychange`), ainsi qu'au chargement des cartes.
+- **Un seul POST à la fois**, avec un **délai maximal de 10 s** par envoi : au-delà, l'envoi
+  compte comme échoué et l'entrée reste dans la file. Un nouvel essai qui aboutit la retire
+  et la carte passe « réponse envoyée » ou « coche envoyée au fix ».
+- Décocher avant l'envoi retire l'entrée de la file ; un nouveau choix remplace l'entrée
+  en attente de la même carte.
+- Le code de la file vit dans `kanban/file_envoi.js` (sans DOM ni `window`, chargé avant
+  `app.js`) ; essai rejouable sans réseau : `kanban/essais/attente_envoi.mjs`.
+
 ## Relevé automatique — 2026-12-17
 
 - Source privée mise à jour par `kanban/outil/r1_kanban_releve.py` : lecture seule des cartes

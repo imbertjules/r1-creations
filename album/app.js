@@ -8,7 +8,7 @@
   // Les images ne vont pas dans creationStorage : seule la liste (minuscule) y est gardee.
   // Le navigateur garde les images en cache HTTP, et la suivante est prechargee.
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var DATA_URL = 'data.json';
   var KEY_CACHE = 'r1.album.cache.v1';
   var KEY_COCHES = 'r1.album.coches.v1';
@@ -298,17 +298,44 @@
 
   // --- chargement de la liste ---------------------------------------------
 
+  // Retrouve l image affichee dans une nouvelle liste : le meme fichier s il y
+  // est encore, sinon le meme rang (l image voisine) borne a la liste.
+  function position(images, fichier, rang) {
+    if (!images.length) return 0;
+    if (fichier) {
+      for (var k = 0; k < images.length; k += 1) {
+        if (images[k].fichier === fichier) return k;
+      }
+    }
+    if (rang < 0) return 0;
+    return rang >= images.length ? images.length - 1 : rang;
+  }
+
   function appliquer(res, frais) {
+    var avant = item();
+    var avantUrl = avant ? urlImage(avant) : null;
+    var rang = position(res.images, avant ? avant.fichier : '', S.i);
+
     S.images = res.images;
     S.version = res.version;
     S.maj = res.maj;
     S.frais = !!frais;
-    if (S.images.length) {
-      afficher(0);
-    } else {
+
+    if (!S.images.length) {
+      S.i = 0;
       setEtat('vide');
       render();
+      return;
     }
+
+    var apres = S.images[rang];
+    if (avant && apres.fichier === avant.fichier && urlImage(apres) === avantUrl && S.etat !== 'chargement') {
+      // Meme image, meme adresse : la position reste en place, sans recharger.
+      S.i = rang;
+      render();
+      return;
+    }
+    afficher(rang);
   }
 
   function enCache() {
@@ -318,7 +345,12 @@
       var obj = null;
       try { obj = JSON.parse(txt); } catch (e) { obj = null; }
       if (!obj) return false;
-      var res = nettoyer(obj);
+      // Le cache garde la version de data.json sous « version » ; nettoyer lit « v ».
+      var res = nettoyer({
+        maj: obj.maj,
+        v: obj.version !== undefined ? obj.version : obj.v,
+        images: obj.images
+      });
       if (!res) return false;
       S.lu = obj.lu || court(obj.maj) || '';
       if (!res.images.length) return false;
