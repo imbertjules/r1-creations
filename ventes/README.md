@@ -1,9 +1,9 @@
 # Ventes — création r1
 
-- **Version :** 1.2.0
-- **Date :** 2026-12-16
+- **Version :** 1.3.0
+- **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/ventes/
-- **Source :** `ventes/index.html`, `ventes/style.css`, `ventes/app.js`, `ventes/chiffrement.js`, `ventes/verrou.js`, `ventes/verrou.css`, `ventes/data.json`, `ventes/etat.md.enc`, `ventes/outil/r1_ventes_rapport.py`, `ventes/creation.json`, `ventes/VERSION`
+- **Source :** `ventes/index.html`, `ventes/style.css`, `ventes/app.js`, `ventes/chiffrement.js`, `ventes/verrou.js`, `ventes/verrou.css`, `ventes/data.json`, `ventes/etat.md.enc`, `ventes/outil/r1_ventes_rapport.py`, `ventes/essais/parcours.mjs`, `ventes/creation.json`, `ventes/VERSION`
 - **QR :** `qr/ventes.html` (page plein écran) — contenu JSON dans `qr/ventes.json`
 
 ## Ce que fait la carte
@@ -37,6 +37,20 @@ dernière enveloppe chiffrée est gardée pour le hors ligne. Aucun cache en cla
 Le code des cartes est dans Vaultwarden (entrée « r1-creations — code des cartes ») et n'est
 jamais écrit dans ce dépôt.
 
+## Fraîcheur du relevé
+
+Le relevé est relu quand la carte revient au premier plan (`visibilitychange`) et toutes les
+15 minutes tant qu'elle est affichée. Le pied de carte écrit l'âge du relevé en clair :
+« relevé il y a 3 h », « relevé il y a 12 min », « relevé à l'instant », précédé de
+« ancien · » ou « hors ligne · » selon le cas. Les textes affichés font 10 px au moins.
+
+L'essai rejouable tient la carte ouverte dans un Chromium headless, sur une copie jetable
+avec un relevé d'essai chiffré (le vrai `data.json` n'est jamais touché) :
+
+```sh
+node ventes/essais/parcours.mjs
+```
+
 ## Source des données
 
 Le générateur vit dans `ventes/outil/r1_ventes_rapport.py` (copie fix :
@@ -65,4 +79,4 @@ Français normal, avec accents et apostrophes. Taille fixe 240 × 282 px.
 
 ## Versionnage
 
-Tag git : `ventes-v1.2.0`. L'historique détaillé est dans `CHANGELOG.md`.
+Tag git : `ventes-v1.3.0`. L'historique détaillé est dans `CHANGELOG.md`.

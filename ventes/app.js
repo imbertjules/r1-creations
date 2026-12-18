@@ -11,9 +11,10 @@
 
   var DATA_URL = 'data.json';
   var PAGES = ['totaux', 'détail', 'où on en est'];
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var PREFIXE = 'r1.ventes';
   var CLE_COCHES = PREFIXE + '.coches.v1';
+  var DELAI_RECHARGE = 15 * 60 * 1000;
 
   var S = {
     page: 1,
@@ -104,6 +105,23 @@
     return Math.round((d2 - d1) / 86400000);
   }
 
+  // Age du relevé, en clair : « à l'instant », « il y a 12 min », « il y a 3 h »,
+  // « il y a 2 j ». On lit l'horodatage ISO du relevé (avec fuseau) et on
+  // compare à l'heure de l'appareil.
+  function ageReleve(iso) {
+    if (!iso || typeof iso !== 'string') return '';
+    var t = Date.parse(iso);
+    if (isNaN(t)) return '';
+    var s = Math.floor((Date.now() - t) / 1000);
+    if (s < 0) s = 0;
+    if (s < 60) return "à l'instant";
+    var m = Math.floor(s / 60);
+    if (m < 60) return 'il y a ' + m + ' min';
+    var h = Math.floor(m / 60);
+    if (h < 24) return 'il y a ' + h + ' h';
+    return 'il y a ' + Math.floor(h / 24) + ' j';
+  }
+
   // --- etat ---------------------------------------------------------------
 
   function setEtat(e) {
@@ -144,8 +162,8 @@
       el.footer.setAttribute('data-off', S.etat === 'chargement' ? '0' : '1');
       return;
     }
-    var quand = court((S.data.releve || {}).recu) || court((S.data.releve || {}).date) || (S.lu || '');
-    var texte = 'relevé ' + quand;
+    var quand = ageReleve((S.data.releve || {}).recu) || ageReleve((S.data.releve || {}).date) || ageReleve(S.data.maj);
+    var texte = quand ? 'relevé ' + quand : 'relevé';
     if (!S.frais) texte = 'hors ligne · ' + texte;
     else if (releveAncien()) texte = 'ancien · ' + texte;
     el.etat.textContent = texte;
@@ -356,6 +374,15 @@
 
   // --- chargement ---------------------------------------------------------
 
+  // Recharge le relevé quand la carte revient au premier plan, et toutes les
+  // 15 minutes tant qu'elle est affichée. Écran de code ou calcul en cours :
+  // on ne touche à rien (le verrou retente déjà seul).
+  function recharger() {
+    if (document.visibilityState !== 'visible') return;
+    if (R1Verrou.occupe()) return;
+    R1Verrou.recharger();
+  }
+
   function appliquer(d, frais, lu) {
     if (!d || !d.totaux || d.totaux.ventes === undefined) return false;
     S.data = d;
@@ -454,6 +481,15 @@
       valider: function (d) { return !!(d && d.totaux && d.totaux.ventes !== undefined); },
       surDonnees: function (obj, infos) { appliquer(obj, infos.frais, infos.lu); }
     });
+
+    // Retour au premier plan : le relevé est relu.
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') recharger();
+    });
+    // Tant que la carte est affichée : relevé relu toutes les 15 minutes.
+    setInterval(recharger, DELAI_RECHARGE);
+    // L'âge du relevé (« il y a 3 h ») se met à jour tout seul.
+    setInterval(function () { if (S.data) pied(); }, 60 * 1000);
   }
 
   window.__carte = function () {

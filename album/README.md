@@ -1,9 +1,9 @@
 # Album — création r1
 
-- **Version :** 1.1.0
-- **Date :** 2026-12-16
+- **Version :** 1.2.0
+- **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/album/
-- **Source :** `album/index.html`, `album/style.css`, `album/app.js`, `album/data.json`, `album/images/`, `album/creation.json`, `album/VERSION`
+- **Source :** `album/index.html`, `album/style.css`, `album/app.js`, `album/data.json`, `album/images/`, `album/creation.json`, `album/VERSION`, `album/essais/position.mjs`
 - **QR :** `qr/album.html` (page plein écran) — contenu JSON dans `qr/album.json`
 
 ## Ce que fait la carte
@@ -27,6 +27,23 @@ L'état est gardé localement dans `creationStorage` (repli `localStorage`) sous
 `r1.album.coches.v1`, encodé en base 64 ; la clé d'une image est son fichier, donc une coche
 survit à un changement de titre ou d'ordre dans `data.json`. Rien n'est écrit dans `data.json`
 et rien ne quitte l'appareil.
+
+## Position gardée
+
+Quand la liste en cache est affichée puis que la réponse du réseau arrive, l'image en cours reste
+à l'écran (même fichier, même adresse : elle n'est pas rechargée). Si cette image n'existe plus
+dans la nouvelle liste, on reste sur le même rang (l'image voisine), ou sur la dernière si la
+liste est plus courte ; si elle a changé de place, on la suit à son nouveau rang.
+
+## Essai
+
+```sh
+node album/essais/position.mjs
+```
+
+L'essai exécute `album/app.js` tel quel dans une copie du DOM en mémoire (cache affiché, molette
+jusqu'à la 5e image, réponse du réseau, image disparue ou déplacée) et sort en erreur si une
+vérification échoue. `node --check album/app.js` contrôle la syntaxe.
 
 ## Commandes
 

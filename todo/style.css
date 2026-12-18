@@ -107,7 +107,14 @@ main {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+main::-webkit-scrollbar {
+  display: none;
 }
 
 #titre {
@@ -184,8 +191,8 @@ main {
 .lab {
   float: left;
   margin-right: 4px;
-  font-size: 0.72em;
-  line-height: 1.66;
+  font-size: 10px;
+  line-height: 1.32;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--dim);
@@ -204,10 +211,10 @@ main {
 /* ---- pied : fraicheur de la liste ---- */
 footer {
   flex: 0 0 auto;
-  height: 13px;
+  height: 14px;
   padding-top: 2px;
   border-top: 1px solid var(--line);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 400;
   line-height: 1.1;
   letter-spacing: 0.01em;

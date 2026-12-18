@@ -1,5 +1,18 @@
 # Historique — Ventes
 
+## 1.3.0 — 2026-12-18
+
+- Relecture du relevé quand la carte revient au premier plan (`visibilitychange`) et toutes les
+  15 minutes tant qu'elle est affichée ; rien n'est relu quand elle est en arrière-plan ni
+  pendant l'écran de code. L'âge affiché se met à jour chaque minute.
+- Le pied écrit l'âge du relevé en clair : « relevé il y a 3 h », « relevé il y a 12 min »,
+  « relevé à l'instant », au lieu de la date courte. Les préfixes « ancien · » et
+  « hors ligne · » restent.
+- Textes remontés à 10 px au moins (libellés, genre, notes, pied, case à cocher) ; les trois
+  pages tiennent toujours dans 240 × 282 px.
+- Essai rejouable : `node ventes/essais/parcours.mjs` (Chromium headless, relevé d'essai
+  chiffré dans une copie jetable, sans toucher `data.json`).
+
 ## 1.2.0 — 2026-12-16
 
 - Case à cocher dans l'entête de la page détail : elle marque l'élément affiché (source ou

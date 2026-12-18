@@ -8,19 +8,24 @@
   // Molette : précédent / suivant (défile le texte en fiche détail, choisit l'option en
   // réponse).
   // Bouton latéral : coche la carte simple, ouvre la réponse d'une carte à choix puis
-  // envoie l'option retenue.
+  // met l'option retenue dans la file d'envoi (file_envoi.js).
+  // Décocher une coche : si elle n'est pas encore partie elle sort de la file ; sinon
+  // un message d'annulation (v3) part au relais, qui écrit « annulé sur le r1 ».
   // Appui sur le corps : ouvre la fiche détail / retourne à la liste.
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste), annule la réponse, retourne à la liste.
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.8.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
   var CLE_POSITION = PREFIXE + '.pos.v1';
   var CLE_COCHES = PREFIXE + '.coches.v1';
   var CLE_CHOIX = PREFIXE + '.choix.v1';
+  var CLE_FILE = PREFIXE + '.file.v1';
   var DELAI = 8000;
+  var DELAI_RECHARGE = 15 * 60 * 1000;
+  var SEUIL_VIEUX = 7 * 60 * 60 * 1000;
   var APPUI_LONG_MS = 650;
 
   var STATUTS = {
@@ -58,8 +63,17 @@
   // Relais des coches : la page publie la coche sur un sujet ntfy privé, dont le nom
   // ne vit que dans l'enveloppe chiffrée de data.json ; le démon `relais_coches.py`
   // du fix l'écoute et l'applique au kanban (réponse signée, assignation, déblocage).
-  var NTFY = 'https://ntfy.sh';
+  // L'envoi passe par la file de file_envoi.js : état « en attente d'envoi » par carte,
+  // file gardée en stockage local, reprise au retour du réseau et au premier plan,
+  // 10 s de délai maximal par envoi.
   var STATUTS_DECISION = { blocked: 1, needs_input: 1, triage: 1 };
+
+  var envoi = FileEnvoi.creer({
+    lire: function () { return dec(lireBrut(CLE_FILE)); },
+    ecrire: function (brut) { ecrireBrut(CLE_FILE, enc(brut)); },
+    sujet: function () { return sujetRelais(); },
+    surChangement: function (entree, resultat) { surEnvoi(entree, resultat); }
+  });
 
   function $(id) { return document.getElementById(id); }
 
@@ -107,6 +121,22 @@
     catch (e) { /* stockage indisponible : rien de plus */ }
   }
 
+  // Lecture et écriture synchrones, pour la file d'envoi (file_envoi.js) : elle décide
+  // tout de suite, sans attendre une promesse de stockage.
+  function lireBrut(cle) {
+    var m = magasin();
+    if (m) {
+      try { return m.getItem(cle); }
+      catch (e) { /* repli */ }
+    }
+    try { return window.localStorage.getItem(cle); }
+    catch (e) { return null; }
+  }
+
+  function ecrireBrut(cle, valeur) {
+    ecrire(cle, valeur);
+  }
+
   // --- dates ---------------------------------------------------------------
 
   function deux(n) { return n < 10 ? '0' + n : String(n); }
@@ -130,6 +160,15 @@
     var d = new Date();
     return deux(d.getDate()) + '/' + deux(d.getMonth() + 1) + ' ' +
       deux(d.getHours()) + ' h ' + deux(d.getMinutes());
+  }
+
+  // Ancienneté du relevé en millisecondes (genere_ts est en secondes ; null si absent).
+  function ancienneteReleve(ts) {
+    if (!ts) return null;
+    var t = Number(ts) * 1000;
+    if (!isFinite(t)) return null;
+    var ms = Date.now() - t;
+    return ms > 0 ? ms : 0;
   }
 
   function ageTexte(ts) {
@@ -233,6 +272,8 @@
     if (S.i >= v.length) S.i = 0;
     if (S.i < 0) S.i = 0;
     render();
+    // La file d'envoi gardée d'avant le rechargement repart dès que le relais est connu.
+    if (envoi.entrees().length && sujetRelais()) envoi.reprendre();
     return true;
   }
 
@@ -264,8 +305,14 @@
       return;
     }
     if (S.frais) {
-      el.etat.textContent = 'relevé du ' + (court(S.data.genere) || maintenant());
-      el.footer.setAttribute('data-off', '0');
+      var vieux = ancienneteReleve(S.data.genere_ts);
+      if (vieux !== null && vieux > SEUIL_VIEUX) {
+        el.etat.textContent = 'relevé il y a ' + Math.floor(vieux / 3600000) + ' h';
+        el.footer.setAttribute('data-off', '1');
+      } else {
+        el.etat.textContent = 'relevé du ' + (court(S.data.genere) || maintenant());
+        el.footer.setAttribute('data-off', '0');
+      }
     } else {
       el.etat.textContent = 'hors ligne · ' + (S.lu || court(S.data.genere) || maintenant());
       el.footer.setAttribute('data-off', '1');
@@ -406,22 +453,39 @@
     return n;
   }
 
+  // Genre de l'entrée en attente pour cette carte : '' s'il n'y en a pas.
+  function genreEnFile(k) {
+    var l = envoi.entrees();
+    for (var i = 0; i < l.length; i++) {
+      if (l[i].cle === k) return String(l[i].genre || '');
+    }
+    return '';
+  }
+
   function majCase(c) {
     var options = optionsDe(c);
     var reponse = reponseDe(c);
     var fait = c ? estCochee(c) : false;
+    var attente = !!(c && envoi.enAttente(cleCarte(c)));
+    var annulation = !fait && attente && genreEnFile(cleCarte(c)) === 'annulation';
     if (el.case) {
       el.case.hidden = !c;
+      el.case.setAttribute('data-envoi', attente ? 'attente' : '0');
       if (options.length) {
         el.case.setAttribute('data-mode', 'choix');
         el.case.setAttribute('aria-pressed', reponse ? 'true' : 'false');
-        el.case.setAttribute('aria-label', reponse ? 'Réponse déjà envoyée' : 'Répondre à cette carte');
-        if (el.caseLib) el.caseLib.textContent = reponse ? 'répondu' : 'répondre';
+        el.case.setAttribute('aria-label', reponse
+          ? (attente ? "Réponse en attente d'envoi" : 'Réponse déjà envoyée')
+          : 'Répondre à cette carte');
+        if (el.caseLib) el.caseLib.textContent = reponse ? (attente ? 'en attente' : 'répondu') : 'répondre';
       } else {
         el.case.setAttribute('data-mode', 'coche');
         el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
-        el.case.setAttribute('aria-label', fait ? 'Décocher cette carte' : 'Cocher cette carte');
-        if (el.caseLib) el.caseLib.textContent = fait ? 'fait' : 'à faire';
+        el.case.setAttribute('aria-label', fait
+          ? (attente ? "Coche en attente d'envoi" : 'Décocher cette carte')
+          : (annulation ? "Annulation en attente d'envoi" : 'Cocher cette carte'));
+        if (el.caseLib) el.caseLib.textContent = fait ? (attente ? 'en attente' : 'fait')
+          : (annulation ? 'annulée' : 'à faire');
       }
     }
     if (el.titre) el.titre.setAttribute('data-fait', (c && (fait || reponse)) ? '1' : '0');
@@ -479,7 +543,10 @@
   function majReponse(c, options, reponse) {
     var montre = !!(c && options.length);
     if (el.reponse) el.reponse.hidden = !montre;
-    if (el.repLab) el.repLab.textContent = reponse ? 'réponse envoyée' : 'réponse attendue';
+    var k = c ? cleCarte(c) : '';
+    var attente = !!(k && envoi.enAttente(k));
+    var etat = attente ? 'attente' : (reponse ? 'envoyee' : null);
+    if (el.repLab) el.repLab.textContent = FileEnvoi.libelle('reponse', etat);
     if (montre) remplirOptions(el.repListe, options, -1, reponse, false);
     else if (el.repListe) el.repListe.innerHTML = '';
   }
@@ -527,30 +594,16 @@
     envoyerReponse(c, i, texte);
   }
 
+  // Le choix reste sur la carte (« en attente d'envoi ») tant que le POST n'a pas été
+  // accepté par le relais ; la file de file_envoi.js le reprend seule.
   function envoyerReponse(c, i, texte) {
-    var sujet = sujetRelais();
+    if (!c || !c.id) return Promise.resolve(false);
+    if (!sujetRelais()) { dire('réponse gardée sur le r1'); return Promise.resolve(false); }
     var corps = JSON.stringify({
       v: 2, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000), c: texte, i: i + 1
     });
-    if (!sujet) { dire('réponse gardée sur le r1'); return; }
-    dire('envoi au fix…');
-    fetch(NTFY + '/' + encodeURIComponent(sujet), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Title': 'r1 réponse',
-        'X-Priority': '3'
-      },
-      body: corps
-    }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      S.dernierEnvoi = { b: c.board, t: c.id, choix: i + 1, texte: texte, ok: true, quand: Date.now() };
-      render();
-      dire('réponse envoyée au fix');
-    }).catch(function () {
-      S.dernierEnvoi = { b: c.board, t: c.id, choix: i + 1, texte: texte, ok: false, quand: Date.now() };
-      render();
-      dire('relais injoignable');
+    return envoi.ajouter({
+      cle: cleCarte(c), genre: 'reponse', b: c.board, t: c.id, corps: corps
     });
   }
 
@@ -581,8 +634,19 @@
     if (S.coches[k]) delete S.coches[k];
     else S.coches[k] = true;
     ecrire(CLE_COCHES, enc(JSON.stringify(S.coches)));
-    majCase(c);
-    if (S.coches[k]) envoyerCoche(c);
+    if (S.coches[k]) {
+      majCase(c);
+      envoyerCoche(c);
+    } else if (genreEnFile(k) === 'coche') {
+      // Décochée avant l'envoi : la coche n'est jamais partie, elle sort de la file.
+      envoi.retirer(k);
+      majCase(c);
+    } else {
+      // La coche est peut-être déjà au fix : sans message, il la garde. On envoie
+      // l'annulation, le relais écrit « annulé sur le r1 » sans rien débloquer.
+      majCase(c);
+      envoyerAnnulation(c);
+    }
   }
 
   // --- relais des coches vers le fix --------------------------------------
@@ -599,30 +663,40 @@
     minuteurDire = setTimeout(function () { minuteurDire = null; pied(); }, 4000);
   }
 
+  // Ce que la file d'envoi rend à la carte : nouvel état, message court dans le pied.
+  function surEnvoi(entree, resultat) {
+    if (resultat !== 'attente') S.dernierEnvoi = envoi.dernierEnvoi();
+    if (S.data) render();
+    if (resultat === 'attente') dire('envoi au fix…');
+    else if (resultat === 'envoyee') {
+      dire(entree.genre === 'reponse' ? 'réponse envoyée au fix'
+        : (entree.genre === 'annulation' ? 'annulation envoyée au fix' : 'coche envoyée au fix'));
+    } else dire("en attente d'envoi");
+  }
+
+  // Annulation d'une coche déjà partie : message v3 sur le même sujet, appliqué par le
+  // relais en commentaire « annulé sur le r1 », sans second déblocage. Une annulation
+  // sans coche préalable est ignorée par le relais.
+  function envoyerAnnulation(c) {
+    if (!c || !c.id) return Promise.resolve(false);
+    if (!sujetRelais()) return Promise.resolve(false);
+    var corps = JSON.stringify({
+      v: 3, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000)
+    });
+    return envoi.ajouter({
+      cle: cleCarte(c), genre: 'annulation', b: c.board, t: c.id, corps: corps
+    });
+  }
+
   function envoyerCoche(c) {
-    var sujet = sujetRelais();
-    if (!c || !c.id) return;
-    if (!sujet) { dire('coche gardée sur le r1'); return; }
-    if (!STATUTS_DECISION[c.statut]) { dire('carte non bloquée : gardée sur le r1'); return; }
+    if (!c || !c.id) return Promise.resolve(false);
+    if (!sujetRelais()) { dire('coche gardée sur le r1'); return Promise.resolve(false); }
+    if (!STATUTS_DECISION[c.statut]) { dire('carte non bloquée : gardée sur le r1'); return Promise.resolve(false); }
     var corps = JSON.stringify({
       v: 1, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000)
     });
-    dire('envoi au fix…');
-    fetch(NTFY + '/' + encodeURIComponent(sujet), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Title': 'r1 coche',
-        'X-Priority': '3'
-      },
-      body: corps
-    }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      S.dernierEnvoi = { b: c.board, t: c.id, ok: true, quand: Date.now() };
-      dire('coche envoyée au fix');
-    }).catch(function () {
-      S.dernierEnvoi = { b: c.board, t: c.id, ok: false, quand: Date.now() };
-      dire('relais injoignable');
+    return envoi.ajouter({
+      cle: cleCarte(c), genre: 'coche', b: c.board, t: c.id, corps: corps
     });
   }
 
@@ -710,6 +784,7 @@
   function debutAppuiLong() {
     if (S.appuiLong) return;
     S.appuiLong = true;
+    ignorerClicJusqua = Date.now() + 400;
     if (el.appuiLong) {
       el.appuiLong.textContent = texteAppuiLong();
       el.appuiLong.hidden = false;
@@ -720,6 +795,7 @@
   function finAppuiLong(annuler) {
     if (!S.appuiLong) return;
     S.appuiLong = false;
+    ignorerClicJusqua = Date.now() + 400;
     if (el.appuiLong) el.appuiLong.hidden = true;
     if (el.ecran) el.ecran.removeAttribute('data-appui-long');
     if (!annuler) actionAppuiLong();
@@ -853,6 +929,15 @@
     document.addEventListener('pointerup', function () { pointerUp(false); });
     document.addEventListener('pointercancel', function () { pointerUp(true); });
 
+    // Un appui long ne clique pas, quel que soit le bouton visé : le clic qui suit
+    // (case, pastille, option, retour, corps) est avalé avant d'atteindre sa cible.
+    document.addEventListener('click', function (ev) {
+      if (Date.now() < ignorerClicJusqua) {
+        ev.stopPropagation();
+        ev.preventDefault();
+      }
+    }, true);
+
     // Appui sur le corps : ouvre la fiche, ou revient à la liste.
     el.ecran.addEventListener('click', function () {
       if (R1Verrou.occupe()) return;
@@ -932,6 +1017,27 @@
       else if (el.etat) el.etat.textContent = 'erreur';
     });
 
+    // La file d'envoi repart seule : au retour du réseau et au retour au premier plan.
+    window.addEventListener('online', function () {
+      if (R1Verrou.occupe()) return;
+      envoi.reprendre();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (R1Verrou.occupe()) return;
+      if (document.visibilityState === 'visible') {
+        envoi.reprendre();
+        R1Verrou.recharger();
+      }
+    });
+    // Et toutes les 15 minutes, sans attendre une touche : le r1 n'a pas de clavier.
+    setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      R1Verrou.recharger();
+    }, DELAI_RECHARGE);
+
+    // File d'envoi gardée en stockage local, relue avant le premier rendu utile.
+    envoi.charger();
+
     render();
 
     // Filtres et position gardés, puis cache, puis réseau.
@@ -1004,6 +1110,13 @@
       options: c ? optionsDe(c) : [],
       optionRetenue: S.vue === 'choix' ? S.jOpt + 1 : 0,
       reponse: c ? reponseDe(c) : null,
+      envoi: c ? {
+        enAttente: envoi.enAttente(cleCarte(c)),
+        etat: envoi.etat(cleCarte(c)),
+        libelle: FileEnvoi.libelle(optionsDe(c).length ? 'reponse' : 'coche', envoi.etat(cleCarte(c))),
+        enFile: envoi.entrees().length
+      } : null,
+      reponseLab: el.repLab ? el.repLab.textContent : null,
       relais: { pret: !!sujetRelais(), v: S.data ? S.data.relaisV : 0, dernierEnvoi: S.dernierEnvoi },
       case: el.case ? {
         hidden: !!el.case.hidden,
