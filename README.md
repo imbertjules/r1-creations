@@ -16,7 +16,7 @@ dossier, ses métadonnées `creation.json`, sa version et son QR.
 | Spotify (`spotify/`) | https://imbertjules.github.io/r1-creations/spotify/ | 1.0.0 | 2026-12-15 |
 | Appel (`ptt/`) | https://imbertjules.github.io/r1-creations/ptt/ | 1.1.0 | 2026-12-18 |
 | En cours (`todo/`) | https://imbertjules.github.io/r1-creations/todo/ | 1.2.0 | 2026-12-16 |
-| Ventes (`ventes/`) | https://imbertjules.github.io/r1-creations/ventes/ | 1.2.0 | 2026-12-16 |
+| Ventes (`ventes/`) | https://imbertjules.github.io/r1-creations/ventes/ | 1.4.0 | 2026-12-18 |
 | Album (`album/`) | https://imbertjules.github.io/r1-creations/album/ | 1.1.0 | 2026-12-16 |
 | Kanban (`kanban/`) | https://imbertjules.github.io/r1-creations/kanban/ | 1.2.0 | 2026-12-16 |
 
@@ -73,15 +73,18 @@ suivant ; touche `c` au clavier de bureau.
 
 ### ventes/ — Ventes
 
-Trois pages sur 240 × 282 : **totaux** (net encaissé, ventes, retours, période), **détail** (par
+Quatre pages sur 240 × 282 : **totaux** (net encaissé, ventes, retours, période), **détail** (par
 source puis par produit), **où on en est** (mois, année, meilleure source, période précédente,
-retours). Le relevé du pied de carte passe en orange quand la donnée est ancienne ou hors ligne.
-Les chiffres sont chiffrés dans `ventes/data.json` et `ventes/etat.md.enc`, écrits par
-`ventes/outil/r1_ventes_rapport.py` (lecture seule des relevés de vente ; en cas d'échec, le
-dernier fichier valide reste en place). Molette = élément suivant/précédent ; appui sur le nom
-de page = change de page. Sur la page détail, une case dans l'entête marque l'élément affiché
-(source ou produit) : appui sur la case, bouton latéral ou touche `c`, état gardé localement
-dans `creationStorage` (clé `r1.ventes.coches.v1`, jamais dans `data.json`).
+retours), **courbe** (une barre par jour, net du jour, fenêtre 7 j / 14 j / tout, appui sur une
+barre pour lire le jour). Le relevé du pied de carte passe en orange quand la donnée est
+ancienne ou hors ligne. Les chiffres sont chiffrés dans `ventes/data.json` et `ventes/etat.md.enc`,
+écrits par `ventes/outil/r1_ventes_rapport.py` (lecture seule des relevés de vente ; en cas
+d'échec, le dernier fichier valide reste en place). Molette = élément suivant/précédent ; appui
+sur le nom de page = change de page. Sur la page détail, une case dans l'entête marque l'élément
+affiché (source ou produit) : appui sur la case, bouton latéral ou touche `c`, état gardé
+localement dans `creationStorage` (clé `r1.ventes.coches.v1`, jamais dans `data.json`). Sur la
+page courbe, les puces 7 j / 14 j / tout zooment, l'appui sur le graphique choisit le jour, la
+molette passe d'un jour à l'autre et le bouton latéral change la fenêtre.
 
 ### kanban/ — Kanban
 

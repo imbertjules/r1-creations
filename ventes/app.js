@@ -3,24 +3,29 @@
 
   // Carte "ventes" : les chiffres de vente de Jules, un ecran a la fois.
   // Page 1 : les totaux d un coup. Page 2 : par source puis par produit.
-  // Page 3 : ou j en suis. Les chiffres viennent de data.json, publie a cote.
+  // Page 3 : ou j en suis. Page 4 : la courbe des ventes par jour.
+  // Les chiffres viennent de data.json, publie a cote.
   // Molette et bouton lateral : element suivant ou precedent.
   // Appui sur le nom de page en haut : change de page.
   // Donnees chiffrees (AES-256-GCM) : le code est demande une fois, la cle derivee
   // est gardee par le verrou dans creationStorage ; rien n'est mis en cache en clair.
 
   var DATA_URL = 'data.json';
-  var PAGES = ['totaux', 'détail', 'où on en est'];
-  var VERSION = '1.3.0';
+  var PAGES = ['totaux', 'détail', 'où on en est', 'courbe'];
+  var VERSION = '1.4.0';
   var PREFIXE = 'r1.ventes';
   var CLE_COCHES = PREFIXE + '.coches.v1';
   var DELAI_RECHARGE = 15 * 60 * 1000;
+  var FENETRES = [7, 14, 0]; // 0 = toute la periode
 
   var S = {
     page: 1,
     idx: 0,
     data: null,
     detail: [],
+    serie: [],
+    fenetre: 0,
+    jour: 0,
     coches: {},
     frais: false,
     lu: null,
@@ -103,6 +108,52 @@
     var d2 = Date.parse(a + 'T00:00:00');
     if (isNaN(d1) || isNaN(d2)) return null;
     return Math.round((d2 - d1) / 86400000);
+  }
+
+  // --- serie de la courbe --------------------------------------------------
+  // d.serie : un point par jour de la periode annoncee, {jour, ventes, net}.
+  // Ancien releve sans serie : liste vide, la page courbe l'ecrit.
+
+  function normaliserSerie(brut) {
+    if (!Array.isArray(brut)) return [];
+    var out = [];
+    for (var i = 0; i < brut.length; i++) {
+      var p = brut[i];
+      if (!p || typeof p.jour !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.jour)) continue;
+      var v = Number(p.ventes);
+      var n = Number(p.net);
+      out.push({
+        jour: p.jour,
+        ventes: isFinite(v) ? Math.max(0, Math.round(v)) : 0,
+        net: isFinite(n) ? n : 0
+      });
+    }
+    return out;
+  }
+
+  function bornesFenetre() {
+    var n = S.serie.length;
+    if (!n) return { debut: 0, fin: -1 };
+    var taille = S.fenetre > 0 ? Math.min(S.fenetre, n) : n;
+    return { debut: n - taille, fin: n - 1 };
+  }
+
+  // Le jour choisi par defaut : le dernier jour qui a une vente, sinon la fin.
+  function jourDuFenetre() {
+    var b = bornesFenetre();
+    for (var i = b.fin; i >= b.debut; i--) {
+      if (S.serie[i].ventes > 0) return i;
+    }
+    return b.fin;
+  }
+
+  function cadrerJour() {
+    var n = S.serie.length;
+    if (!n) { S.jour = 0; return; }
+    var b = bornesFenetre();
+    if (S.jour < b.debut || S.jour > b.fin) S.jour = jourDuFenetre();
+    if (S.jour < 0) S.jour = 0;
+    if (S.jour > n - 1) S.jour = n - 1;
   }
 
   // Age du relevé, en clair : « à l'instant », « il y a 12 min », « il y a 3 h »,
@@ -261,12 +312,78 @@
     }
   }
 
+  function renderCourbe() {
+    if (!el.svg) return;
+    var n = S.serie.length;
+    var chips = el.chips ? el.chips.querySelectorAll('.chip') : [];
+    for (var c = 0; c < chips.length; c++) {
+      var f = Number(chips[c].getAttribute('data-fenetre'));
+      chips[c].setAttribute('aria-pressed', f === S.fenetre ? 'true' : 'false');
+    }
+    if (!n) {
+      el.cBornes.textContent = 'série à venir';
+      el.cTotal.textContent = '--';
+      el.svg.innerHTML = '<text x="110" y="56" text-anchor="middle">aucune série dans ce relevé</text>';
+      el.cDate.textContent = '--';
+      el.cVentes.textContent = 'pas de courbe';
+      el.cNet.textContent = '--';
+      return;
+    }
+    cadrerJour();
+    var b = bornesFenetre();
+    var m = b.fin - b.debut + 1;
+    var W = 220, H = 104, yBase = H - 12, haut = 8, plotH = yBase - haut;
+    var maxNet = 0, totalNet = 0;
+    for (var i = b.debut; i <= b.fin; i++) {
+      if (S.serie[i].net > maxNet) maxNet = S.serie[i].net;
+      totalNet += S.serie[i].net;
+    }
+    var slot = W / m;
+    var ecart = Math.max(1.2, slot * 0.22);
+    var bw = slot - ecart;
+    if (bw > 18) bw = 18;
+    if (bw < 2.5) bw = 2.5;
+    var svg = [];
+    // Colonne du jour choisi, puis une barre par jour (hauteur = net du jour).
+    svg.push('<rect x="' + ((S.jour - b.debut) * slot).toFixed(2) + '" y="' + (haut - 4) + '" width="' +
+      slot.toFixed(2) + '" height="' + (plotH + 4) + '" fill="#ffffff" opacity="0.08"></rect>');
+    for (var k = 0; k < m; k++) {
+      var idx = b.debut + k;
+      var p = S.serie[idx];
+      var x = k * slot + (slot - bw) / 2;
+      var choisi = idx === S.jour;
+      if (p.net > 0 && maxNet > 0) {
+        var h = Math.max(2.5, (p.net / maxNet) * plotH);
+        svg.push('<rect x="' + x.toFixed(2) + '" y="' + (yBase - h).toFixed(2) + '" width="' +
+          bw.toFixed(2) + '" height="' + h.toFixed(2) + '" fill="' + (choisi ? '#ffffff' : '#ff4612') +
+          '"></rect>');
+      } else {
+        svg.push('<rect x="' + x.toFixed(2) + '" y="' + (yBase - 1) + '" width="' + bw.toFixed(2) +
+          '" height="1" fill="' + (choisi ? '#9aa0a8' : '#3a3d42') + '"></rect>');
+      }
+    }
+    svg.push('<line x1="0" y1="' + yBase + '" x2="' + W + '" y2="' + yBase +
+      '" stroke="#3a3d42" stroke-width="1"></line>');
+    svg.push('<text x="0" y="' + (H - 1) + '">' + court(S.serie[b.debut].jour) + '</text>');
+    if (m > 1) {
+      svg.push('<text x="' + W + '" y="' + (H - 1) + '" text-anchor="end">' +
+        court(S.serie[b.fin].jour) + '</text>');
+    }
+    el.svg.innerHTML = svg.join('');
+    el.cBornes.textContent = 'du ' + court(S.serie[b.debut].jour) + ' au ' + court(S.serie[b.fin].jour);
+    el.cTotal.textContent = euro(totalNet) + ' €';
+    var pt = S.serie[S.jour];
+    el.cDate.textContent = court(pt.jour);
+    el.cVentes.textContent = compte(pt.ventes) + ' ce jour';
+    el.cNet.textContent = euro(pt.net) + ' €';
+  }
+
   function render() {
     afficherPage();
     if (!S.data) {
       el.n.textContent = String(S.page);
-      el.tot.textContent = '3';
-      el.prog.style.width = (100 * S.page / 3).toFixed(1) + '%';
+      el.tot.textContent = String(PAGES.length);
+      el.prog.style.width = (100 * S.page / PAGES.length).toFixed(1) + '%';
       majCase(null);
       pied();
       return;
@@ -275,10 +392,11 @@
     renderDetail();
     majCase(S.page === 2 ? S.detail[S.idx] : null);
     renderOu();
+    renderCourbe();
 
     el.n.textContent = S.page === 2 && S.detail.length ? deux(S.idx + 1) : String(S.page);
-    el.tot.textContent = S.page === 2 && S.detail.length ? String(S.detail.length) : '3';
-    el.prog.style.width = (100 * S.page / 3).toFixed(1) + '%';
+    el.tot.textContent = S.page === 2 && S.detail.length ? String(S.detail.length) : String(PAGES.length);
+    el.prog.style.width = (100 * S.page / PAGES.length).toFixed(1) + '%';
     setEtat('pret');
     pied();
   }
@@ -291,7 +409,15 @@
       render();
       return;
     }
-    S.page = S.page === 3 ? 1 : S.page + 1;
+    if (S.page === 4 && S.serie.length) {
+      var b4 = bornesFenetre();
+      if (S.jour < b4.fin) {
+        S.jour++;
+        render();
+        return;
+      }
+    }
+    S.page = S.page === PAGES.length ? 1 : S.page + 1;
     S.idx = 0;
     render();
   }
@@ -302,14 +428,51 @@
       render();
       return;
     }
-    S.page = S.page === 1 ? 3 : S.page - 1;
+    if (S.page === 4 && S.serie.length) {
+      var b4 = bornesFenetre();
+      if (S.jour > b4.debut) {
+        S.jour--;
+        render();
+        return;
+      }
+    }
+    S.page = S.page === 1 ? PAGES.length : S.page - 1;
     S.idx = 0;
     render();
   }
 
   function tournerPage() {
-    S.page = S.page === 3 ? 1 : S.page + 1;
+    S.page = S.page === PAGES.length ? 1 : S.page + 1;
     S.idx = 0;
+    render();
+  }
+
+  // --- courbe : zoom par periode et jour choisi ---------------------------
+
+  function changerFenetre(f) {
+    S.fenetre = f;
+    if (S.serie.length) {
+      var b = bornesFenetre();
+      if (S.jour < b.debut || S.jour > b.fin) S.jour = jourDuFenetre();
+    }
+    render();
+  }
+
+  function fenetreSuivante() {
+    var i = FENETRES.indexOf(S.fenetre);
+    changerFenetre(FENETRES[(i + 1) % FENETRES.length]);
+  }
+
+  function choisirJour(ev) {
+    if (!S.serie.length || !el.svg) return;
+    var r = el.svg.getBoundingClientRect();
+    if (!r.width) return;
+    var b = bornesFenetre();
+    var m = b.fin - b.debut + 1;
+    var k = Math.floor(((ev.clientX - r.left) / r.width) * m);
+    if (k < 0) k = 0;
+    if (k > m - 1) k = m - 1;
+    S.jour = b.debut + k;
     render();
   }
 
@@ -385,8 +548,24 @@
 
   function appliquer(d, frais, lu) {
     if (!d || !d.totaux || d.totaux.ventes === undefined) return false;
+    var jourAvant = (S.serie.length && S.serie[S.jour]) ? S.serie[S.jour].jour : null;
     S.data = d;
     S.detail = detailConstruit(d);
+    S.serie = normaliserSerie(d.serie);
+    if (S.serie.length) {
+      if (jourAvant) {
+        var retrouve = -1;
+        for (var i = 0; i < S.serie.length; i++) {
+          if (S.serie[i].jour === jourAvant) { retrouve = i; break; }
+        }
+        S.jour = retrouve >= 0 ? retrouve : jourDuFenetre();
+      } else {
+        S.jour = jourDuFenetre();
+      }
+    } else {
+      S.jour = 0;
+    }
+    cadrerJour();
     S.frais = !!frais;
     if (!frais) S.lu = lu || court(d.maj);
     render();
@@ -421,6 +600,13 @@
     el.oAvant = $('o-avant');
     el.oRetours = $('o-retours');
     el.oDetail = $('o-detail-retours');
+    el.chips = $('c-chips');
+    el.svg = $('c-svg');
+    el.cBornes = $('c-bornes');
+    el.cTotal = $('c-total');
+    el.cDate = $('c-date');
+    el.cVentes = $('c-ventes');
+    el.cNet = $('c-net');
     el.etat = $('etat');
     el.footer = document.querySelector('footer');
 
@@ -437,6 +623,24 @@
       basculerCase();
     });
 
+    // Page courbe : une puce choisit la periode, un appui sur le graphique
+    // choisit le jour le plus proche de l endroit touche.
+    if (el.chips) el.chips.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (R1Verrou.occupe()) return;
+      var c = ev.target;
+      while (c && c !== el.chips && !(c.getAttribute && c.getAttribute('data-fenetre') !== null)) {
+        c = c.parentNode;
+      }
+      if (!c || c === el.chips || !c.getAttribute) return;
+      changerFenetre(Number(c.getAttribute('data-fenetre')));
+    });
+    if (el.svg) el.svg.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (R1Verrou.occupe()) return;
+      choisirJour(ev);
+    });
+
     el.ecran.addEventListener('click', function () {
       if (R1Verrou.occupe()) return;
       suivant();
@@ -451,10 +655,12 @@
       suivant();
     });
     // Bouton latéral : marque ou démarque l'élément de la page détail
-    // (la molette choisit l'élément) ; ailleurs, il avance comme avant.
+    // (la molette choisit l'élément) ; sur la courbe, change la période
+    // affichée (tout, 7 j, 14 j) ; ailleurs, il avance comme avant.
     window.addEventListener('sideClick', function () {
       if (R1Verrou.occupe()) return;
       if (S.page === 2 && S.detail.length) basculerCase();
+      else if (S.page === 4 && S.serie.length) fenetreSuivante();
       else suivant();
     });
 
@@ -462,8 +668,11 @@
       if (R1Verrou.occupe()) return;
       if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); suivant(); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); precedent(); }
+      else if (ev.key === 'ArrowLeft') { if (S.page === 4) { ev.preventDefault(); precedent(); } }
+      else if (ev.key === 'ArrowRight') { if (S.page === 4) { ev.preventDefault(); suivant(); } }
       else if (ev.key === 'p' || ev.key === 'P') { ev.preventDefault(); tournerPage(); }
       else if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); basculerCase(); }
+      else if (ev.key === 'z' || ev.key === 'Z') { if (S.page === 4) { ev.preventDefault(); fenetreSuivante(); } }
       else if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); R1Verrou.recharger(); }
     });
 
@@ -512,7 +721,21 @@
         hidden: !!el.case.hidden,
         pressed: el.case.getAttribute('aria-pressed'),
         libelle: el.caseLib ? el.caseLib.textContent : null
-      } : null
+      } : null,
+      courbe: (function () {
+        if (!S.serie.length) return null;
+        var b = bornesFenetre();
+        var p = S.serie[S.jour] || null;
+        var total = 0;
+        for (var i = b.debut; i <= b.fin; i++) total += S.serie[i].net;
+        return {
+          jours: b.fin - b.debut + 1,
+          du: S.serie[b.debut].jour,
+          au: S.serie[b.fin].jour,
+          total: Math.round(total * 100) / 100,
+          point: p ? { jour: p.jour, ventes: p.ventes, net: p.net } : null
+        };
+      })()
     };
   };
 

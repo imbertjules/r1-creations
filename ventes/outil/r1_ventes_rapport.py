@@ -399,6 +399,22 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None)
 
     lignes = [{"jour": v["jour"], "net": v["net"]} for v in retenues]
     lignes += [{"jour": a["jour"], "net": a["net_usd"] * taux} for a in kp_retenues]
+
+    # Serie journaliere de toute la periode annoncee : un point par jour, du
+    # debut a la fin, zero les jours sans vente. Sert au graphique de la carte.
+    par_jour = {}
+    for v in lignes:
+        pj = par_jour.setdefault(v["jour"], {"ventes": 0, "net": 0.0})
+        pj["ventes"] += 1
+        pj["net"] += v["net"]
+    serie = []
+    jour_courant = debut
+    while jour_courant <= fin:
+        jiso = jour_courant.isoformat()
+        pj = par_jour.get(jiso, {"ventes": 0, "net": 0.0})
+        serie.append({"jour": jiso, "ventes": pj["ventes"], "net": arrondi(pj["net"])})
+        jour_courant += dt.timedelta(days=1)
+
     # Dates deja locales (Europe/Paris) : le mois et l annee sont ceux des
     # dernieres ventes, pas ceux de la fin annoncee de la periode.
     par_mois = {}
@@ -466,6 +482,7 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None)
         "sources": sources,
         "non_lues": non_lues,
         "produits": produits,
+        "serie": serie,
         "retours": retours_liste,
         "ou": {
             "mois": {"libelle": MOIS_FR.get(int(mois_courant[5:7]), mois_courant),

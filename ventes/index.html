@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="verrou.css">
 </head>
 <body>
-<div id="ecran" data-etat="chargement" data-version="1.3.0">
+<div id="ecran" data-etat="chargement" data-version="1.4.0">
   <div id="barre"><i id="prog"></i></div>
 
   <header>
@@ -51,6 +51,25 @@
       <div class="regle"></div>
       <p class="ligne"><span class="lab">retours</span><span id="o-retours" class="val">--</span></p>
       <p id="o-detail-retours" class="note"></p>
+    </section>
+
+    <!-- page 4 : la courbe des ventes par jour -->
+    <section class="vue" data-vue="4">
+      <div class="chips" id="c-chips" role="group" aria-label="Période de la courbe">
+        <button type="button" class="chip" data-fenetre="7" aria-pressed="false">7 j</button>
+        <button type="button" class="chip" data-fenetre="14" aria-pressed="false">14 j</button>
+        <button type="button" class="chip" data-fenetre="0" aria-pressed="true">tout</button>
+      </div>
+      <div class="courbe-tete"><span id="c-bornes">--</span><span id="c-total">--</span></div>
+      <div class="courbe-boite">
+        <svg id="c-svg" viewBox="0 0 220 104" preserveAspectRatio="none" role="img" aria-label="Évolution du net par jour"></svg>
+      </div>
+      <div class="courbe-jour">
+        <span id="c-date" class="courbe-date">--</span>
+        <span id="c-ventes" class="courbe-ventes">--</span>
+        <span id="c-net" class="courbe-net">--</span>
+      </div>
+      <div id="c-aide" class="courbe-aide">toucher une barre pour lire le jour</div>
     </section>
   </main>
 

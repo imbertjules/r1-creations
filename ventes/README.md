@@ -1,6 +1,6 @@
 # Ventes — création r1
 
-- **Version :** 1.3.0
+- **Version :** 1.4.0
 - **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/ventes/
 - **Source :** `ventes/index.html`, `ventes/style.css`, `ventes/app.js`, `ventes/chiffrement.js`, `ventes/verrou.js`, `ventes/verrou.css`, `ventes/data.json`, `ventes/etat.md.enc`, `ventes/outil/r1_ventes_rapport.py`, `ventes/essais/parcours.mjs`, `ventes/creation.json`, `ventes/VERSION`
@@ -8,10 +8,28 @@
 
 ## Ce que fait la carte
 
-Trois pages sur 240 × 282 : **totaux** (net encaissé en euros, ventes, retours, période annoncée
+Quatre pages sur 240 × 282 : **totaux** (net encaissé en euros, ventes, retours, période annoncée
 et période réellement couverte), **détail** (par source puis par produit, du plus fort au plus
-faible), **où on en est** (mois, année, meilleure source, période précédente, retours). Le
-relevé du pied de carte passe en orange quand la donnée est ancienne ou hors ligne.
+faible), **où on en est** (mois, année, meilleure source, période précédente, retours), **courbe**
+(le net de chaque jour en barres, sur la période). Le relevé du pied de carte passe en orange
+quand la donnée est ancienne ou hors ligne.
+
+## La courbe
+
+La page **courbe** trace une barre par jour : hauteur = net encaissé ce jour-là (Garmin et
+KiezelPay réunis), à partir de la série journalière `serie` écrite par le générateur dans
+`data.json` (un point par jour de la période annoncée, du premier au dernier jour, zéro les
+jours sans vente). Trois puces en haut choisissent la fenêtre affichée : **7 j**, **14 j** ou
+**tout** — les périodes sont comptées depuis la fin de la période. Le jour choisi est écrit en
+plus grand sous le graphique : date, nombre de ventes ce jour-là et net en euros ; sa barre est
+blanche, les autres sont orange.
+
+- Appui sur une puce : change la fenêtre (zoom 7 j / 14 j / tout).
+- Appui sur le graphique : choisit le jour le plus proche de l'endroit touché.
+- Molette : recule ou avance d'un jour ; aux bords de la fenêtre, passe à la page voisine.
+- Bouton latéral : fait tourner la fenêtre (tout → 7 j → 14 j → tout).
+- Clavier (test bureau) : flèches gauche/droite pour le jour, `z` pour la fenêtre.
+- Un ancien relevé sans série affiche « série à venir » sans casser le reste.
 
 ## La case à cocher
 
@@ -66,12 +84,14 @@ sudo -u hermes -i bash -c 'python3 /opt/data/workspace/r1-creations/ventes/outil
 
 ## Commandes
 
-- Molette : élément suivant ou précédent.
-- Bouton latéral : coche / décoche l'élément affiché sur la page détail ; sur les autres pages,
-  élément suivant.
+- Molette : élément suivant ou précédent ; sur la courbe, jour suivant ou précédent.
+- Bouton latéral : coche / décoche l'élément affiché sur la page détail ; sur la courbe, change
+  la fenêtre (tout, 7 j, 14 j) ; sur les autres pages, élément suivant.
 - Appui sur la case en haut : coche / décoche l'élément affiché.
 - Appui sur le nom de page en haut : change de page.
-- Clavier (test bureau) : flèches haut/bas, `p` pour la page, `c` pour cocher, `R` pour recharger.
+- Appui sur une puce de la courbe : 7 j, 14 j ou tout ; appui sur une barre : lit le jour.
+- Clavier (test bureau) : flèches haut/bas (et gauche/droite sur la courbe), `z` pour la fenêtre,
+  `p` pour la page, `c` pour cocher, `R` pour recharger.
 
 ## Forme
 
@@ -79,4 +99,4 @@ Français normal, avec accents et apostrophes. Taille fixe 240 × 282 px.
 
 ## Versionnage
 
-Tag git : `ventes-v1.3.0`. L'historique détaillé est dans `CHANGELOG.md`.
+Tag git : `ventes-v1.4.0`. L'historique détaillé est dans `CHANGELOG.md`.

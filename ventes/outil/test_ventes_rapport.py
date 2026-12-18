@@ -90,6 +90,40 @@ class Totaux(unittest.TestCase):
             self.assertEqual(d["periode"]["dernier"], "2026-12-28")
 
 
+class Serie(unittest.TestCase):
+    def test_un_point_par_jour_de_la_periode_annoncee(self):
+        with tempfile.TemporaryDirectory() as td:
+            chemin = ecrire_export(Path(td), [
+                ligne("2026-06-01 10:00:00 UTC", "A", 2.00),
+                ligne("2026-06-01 12:00:00 UTC", "B", 1.50),
+                ligne("2026-06-03 10:00:00 UTC", "A", 3.00),
+            ])
+            export = rapport.lire_export(chemin)
+            d = rapport.construire([export], releve("2026-06-01", "2026-06-05"), 0)
+            serie = d["serie"]
+            self.assertEqual([p["jour"] for p in serie],
+                             ["2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05"])
+            self.assertEqual([p["ventes"] for p in serie], [2, 0, 1, 0, 0])
+            self.assertEqual([p["net"] for p in serie], [3.50, 0, 3.00, 0, 0])
+            self.assertEqual(sum(p["ventes"] for p in serie), d["totaux"]["ventes"])
+            self.assertEqual(round(sum(p["net"] for p in serie), 2), d["totaux"]["net"])
+
+    def test_vente_tardive_et_kiezelpay_dans_la_meme_serie(self):
+        with tempfile.TemporaryDirectory() as td:
+            chemin = ecrire_export(Path(td), [
+                ligne("2026-06-01 23:30:00 UTC", "Tardive", 1.00),
+            ])
+            export = rapport.lire_export(chemin)
+            kp = {"fichier": "kp.json", "lu": None, "taux_eur": 0.5, "taux_source": "essai",
+                  "achats": [{"jour": "2026-06-03", "produit": "Pebble", "net_usd": 4.0}]}
+            d = rapport.construire([export], releve("2026-06-01", "2026-06-04"), 0, kp)
+            par_jour = {p["jour"]: p for p in d["serie"]}
+            self.assertEqual(par_jour["2026-06-02"]["ventes"], 1)  # 1er juin 23h30 UTC = 2 juin a Paris
+            self.assertEqual(par_jour["2026-06-03"]["ventes"], 1)
+            self.assertEqual(par_jour["2026-06-03"]["net"], 2.00)
+            self.assertEqual(len(d["serie"]), 4)
+
+
 class ErreurImap(unittest.TestCase):
     def test_connexion_impossible_donne_un_echec_clair(self):
         with mock.patch("imaplib.IMAP4_SSL", side_effect=OSError("reseau coupe")):
