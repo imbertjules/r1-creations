@@ -15,7 +15,7 @@
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste), annule la réponse, retourne à la liste.
 
-  var VERSION = '1.6.0';
+  var VERSION = '1.7.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
@@ -24,6 +24,8 @@
   var CLE_CHOIX = PREFIXE + '.choix.v1';
   var CLE_FILE = PREFIXE + '.file.v1';
   var DELAI = 8000;
+  var DELAI_RECHARGE = 15 * 60 * 1000;
+  var SEUIL_VIEUX = 7 * 60 * 60 * 1000;
   var APPUI_LONG_MS = 650;
 
   var STATUTS = {
@@ -160,6 +162,15 @@
       deux(d.getHours()) + ' h ' + deux(d.getMinutes());
   }
 
+  // Ancienneté du relevé en millisecondes (genere_ts est en secondes ; null si absent).
+  function ancienneteReleve(ts) {
+    if (!ts) return null;
+    var t = Number(ts) * 1000;
+    if (!isFinite(t)) return null;
+    var ms = Date.now() - t;
+    return ms > 0 ? ms : 0;
+  }
+
   function ageTexte(ts) {
     if (!ts) return '';
     var s = Math.max(0, Date.now() / 1000 - ts);
@@ -294,8 +305,14 @@
       return;
     }
     if (S.frais) {
-      el.etat.textContent = 'relevé du ' + (court(S.data.genere) || maintenant());
-      el.footer.setAttribute('data-off', '0');
+      var vieux = ancienneteReleve(S.data.genere_ts);
+      if (vieux !== null && vieux > SEUIL_VIEUX) {
+        el.etat.textContent = 'relevé il y a ' + Math.floor(vieux / 3600000) + ' h';
+        el.footer.setAttribute('data-off', '1');
+      } else {
+        el.etat.textContent = 'relevé du ' + (court(S.data.genere) || maintenant());
+        el.footer.setAttribute('data-off', '0');
+      }
     } else {
       el.etat.textContent = 'hors ligne · ' + (S.lu || court(S.data.genere) || maintenant());
       el.footer.setAttribute('data-off', '1');
@@ -996,8 +1013,16 @@
     });
     document.addEventListener('visibilitychange', function () {
       if (R1Verrou.occupe()) return;
-      if (document.visibilityState === 'visible') envoi.reprendre();
+      if (document.visibilityState === 'visible') {
+        envoi.reprendre();
+        R1Verrou.recharger();
+      }
     });
+    // Et toutes les 15 minutes, sans attendre une touche : le r1 n'a pas de clavier.
+    setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      R1Verrou.recharger();
+    }, DELAI_RECHARGE);
 
     // File d'envoi gardée en stockage local, relue avant le premier rendu utile.
     envoi.charger();

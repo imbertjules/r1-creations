@@ -159,7 +159,8 @@ await essai("app.js envoie v3 quand on décoche une coche déjà partie, et reti
   // Pied de page : l'annulation a son message.
   assert.match(app, /'annulation envoyée au fix'/);
   assert.ok(!/fetch\s*\(/.test(app), "app.js n'appelle pas fetch directement");
-  assert.match(app, /var VERSION = '1\.6\.0'/);
+  const version = readFileSync(ici('../VERSION'), 'utf8').trim();
+  assert.ok(app.includes(`var VERSION = '${version}'`), 'version reportée dans app.js (' + version + ')');
 });
 
 // --- 4. le relais sait lire le message v3 -----------------------------------

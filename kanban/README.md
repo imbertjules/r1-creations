@@ -1,6 +1,6 @@
 # Kanban — création r1
 
-- **Version :** 1.6.0
+- **Version :** 1.7.0
 - **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/kanban/
 - **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/file_envoi.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
@@ -123,6 +123,9 @@ Options : `--simuler`, `--source CHEMIN`, `--publier` (relevé) ; `--simuler`, `
 - Appui long : efface les filtres (liste) ou retourne à la liste (détail).
 - Clavier (test bureau) : flèches, Entrée/Espace, Échap, `f`, `g`, `c` (cocher / décocher),
   `R` (recharger), `L`.
+- Rechargement automatique : au retour au premier plan (`visibilitychange`) et toutes les
+  15 minutes, sans toucher au clavier.
+- Plus de 7 h sans relevé : le pied passe en orange et affiche « relevé il y a N h ».
 
 ## Forme
 

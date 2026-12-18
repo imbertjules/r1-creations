@@ -1,5 +1,15 @@
 # Historique — Kanban
 
+## 1.7.0 — 2026-12-18
+
+- **Relevé relu tout seul.** Le rechargement part au retour au premier plan
+  (`visibilitychange`) et toutes les 15 minutes : sur le r1, il n'y a pas de clavier
+  pour la touche `R`.
+- **Relevé ancien signalé.** Au-delà de 7 h sans nouveau relevé, le pied de page passe
+  en orange et affiche « relevé il y a N h » (calculé sur `genere_ts`), au lieu de la
+  date du relevé.
+- Essai rejouable : `node kanban/essais/releve_ancien.mjs`.
+
 ## 1.6.0 — 2026-12-18
 
 - **Décocher prévient le fix.** Décocher une carte dont la coche est déjà partie envoie
