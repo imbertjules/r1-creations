@@ -1,6 +1,6 @@
 # Kanban — création r1
 
-- **Version :** 1.9.0
+- **Version :** 1.10.0
 - **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/kanban/
 - **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/file_envoi.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
@@ -54,27 +54,46 @@ et applique la coche au tableau Hermes — commentaire signé « Réponse Jules 
 coché sur le r1 le … » (`reponse_signee` v2), assignation de l'exécutant, puis
 déblocage. Latence mesurée : quelques secondes (relevé du sujet toutes les 3 s).
 
-- Le nom du sujet n'existe qu'à deux endroits : `/opt/data/secrets/relais-coches.json`
-  (0600 hermes) sur le fix, et l'intérieur de `kanban/data.json`, qui est chiffré
-  AES-256-GCM. Il n'apparaît en clair ni dans le dépôt ni dans la page : sans le code
-  des cartes, on ne peut ni le lire ni publier dessus.
-- Le relais n'agit que sur un message de moins d'une heure, une seule fois par
+- Le nom du sujet et la **clé de signature** (32 octets en base64, champ `cle`) sont dans
+  `/opt/data/secrets/relais-coches.json` (0600 hermes) sur le fix, et dans l'enveloppe
+  chiffrée `kanban/data.json` sous `"relais": {"v": 4, "topic": …, "cle": …}`
+  (AES-256-GCM). Ils n'apparaissent en clair ni dans le dépôt ni dans la page : sans le
+  code des cartes, on ne peut ni les lire ni publier dessus. Si `cle` manque, le relais
+  en crée une au démarrage (aléatoire, fichier gardé en 0600). Sans `cle` dans son
+  relevé, la carte n'envoie rien et affiche « relais non configuré ».
+
+Format des messages (tous en `v: 4`, genre `g`) :
+
+- **coche** : `{"v":4,"g":"coche","b":"usine","t":"t_…","ts":1700000000,"i":0,"s":"…"}`
+- **réponse** : `{"v":4,"g":"reponse","b":"usine","t":"t_…","ts":1700000000,"i":2,"s":"…"}` —
+  le numéro `i` de l'option (1 pour la première), **sans texte libre** : le relais relit
+  le texte de l'option `i` dans la carte Hermès ; un numéro inconnu est refusé.
+- **annulation** : `{"v":4,"g":"annulation","b":"usine","t":"t_…","ts":1700000000,"i":0,"s":"…"}`
+
+`s` est la signature HMAC-SHA256 en base64 (WebCrypto, repli `hmacSha256` de
+`chiffrement.js`) de la chaîne `v|b|t|ts|i`. Le relais refuse — et journalise
+« IGNORE … » avec la raison — tout message sans signature valide, d'une version inconnue
+(v1 à v3 ne passent plus) ou visant un tableau hors liste blanche (`BOARDS_SURVEILLES` :
+jules, labess, vente, stores, usine, voxwrist, prod).
+
+- Le relais n'agit ensuite que sur un message de moins d'une heure, une seule fois par
   message, six coches par minute au plus, et seulement si la carte est encore en
   attente de décision : une coche rejouée ne débloque rien deux fois.
 - Une carte qui n'est pas en attente (à faire, prête, planifiée, en cours) reste
   locale : il n'y a rien à débloquer, le pied de page le dit.
-- Décocher une coche **déjà partie** envoie une **annulation** au relais (message v3
-  `{"v":3,"b","t","ts"}` sur le même sujet) : le relais écrit un commentaire « annulé sur
-  le r1 le … » (auteur `relais`), sans assigner ni débloquer — un déblocage déjà fait ne
-  se refait pas. Une annulation sans coche préalable (aucun commentaire « coché sur le
-  r1 » / « choisi sur le r1 » sur la carte) est ignorée. Décochée avant l'envoi, la
-  coche sort simplement de la file.
+- Décocher une coche **déjà partie** envoie une **annulation** au relais : le relais
+  écrit un commentaire « annulé sur le r1 le … » (auteur `relais`), sans assigner ni
+  débloquer — un déblocage déjà fait ne se refait pas. Une annulation sans coche
+  préalable (aucun commentaire « coché sur le r1 » / « choisi sur le r1 » sur la carte)
+  est ignorée. Décochée avant l'envoi, la coche sort simplement de la file.
+- Un message refusé pour **quota** (HTTP 429 côté Hermès ou ntfy, ou plafond local de six
+  par minute) garde sa place et est **rejoué au tour suivant** au lieu d'être perdu.
 - Le bouton de Pilotage reste la voie pour **choisir une option** dans une carte de
   décision : la coche dit « fait », elle ne choisit pas entre deux réponses.
 
 Service : `systemctl status relais-coches` sur le fix ; journal
-`/opt/data/logs/relais-coches.log` ; état (dernier message traité)
-`/opt/data/state/relais-coches.json`. Code : `/opt/data/scripts/relais_coches.py`,
+`/opt/data/logs/relais-coches.log` ; état (dernier message traité, messages en attente de
+rejeu) `/opt/data/state/relais-coches.json`. Code : `/opt/data/scripts/relais_coches.py`,
 copie de travail dans `kanban/outil/`.
 
 ## Protection par code

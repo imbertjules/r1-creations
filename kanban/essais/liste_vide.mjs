@@ -51,7 +51,7 @@ writeFileSync(clair, JSON.stringify({
     { slug: 'jules', nom: 'Jules', ouverts: 0, comptes: {} }
   ],
   exclues: { done: 0, archivees: 0 },
-  relais: { v: 2, topic: '' },
+  relais: { v: 4, topic: '', cle: '' },
   cartes: []
 }));
 const generation = spawnSync('python3', [join(DOSSIER, 'outil', 'r1_kanban_rapport.py'),

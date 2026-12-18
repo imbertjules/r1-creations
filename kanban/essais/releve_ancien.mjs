@@ -63,7 +63,7 @@ function releve(ts) {
     comptes: { blocked: 1, todo: 1 },
     boards: [{ slug: 'usine', nom: 'Usine', ouverts: 2 }],
     exclues: { terminees: 0, archivees: 0 },
-    relais: { v: 2, topic: '' },
+    relais: { v: 4, topic: '', cle: '' },
     cartes: [
       {
         id: 't_essai1', board: 'usine', board_nom: 'Usine', statut: 'blocked',

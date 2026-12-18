@@ -10,12 +10,12 @@
   // Bouton latéral : coche la carte simple, ouvre la réponse d'une carte à choix puis
   // met l'option retenue dans la file d'envoi (file_envoi.js).
   // Décocher une coche : si elle n'est pas encore partie elle sort de la file ; sinon
-  // un message d'annulation (v3) part au relais, qui écrit « annulé sur le r1 ».
+  // un message d'annulation (v4 signé) part au relais, qui écrit « annulé sur le r1 ».
   // Appui sur le corps : ouvre la fiche détail / retourne à la liste.
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste), annule la réponse, retourne à la liste.
 
-  var VERSION = '1.9.0';
+  var VERSION = '1.10.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
@@ -260,6 +260,7 @@
       boards: j.boards,
       exclues: j.exclues || {},
       relais: (j.relais && typeof j.relais.topic === 'string') ? j.relais.topic : '',
+      relaisCle: (j.relais && typeof j.relais.cle === 'string') ? j.relais.cle : '',
       relaisV: (j.relais && Number(j.relais.v)) ? Number(j.relais.v) : 1
     };
     S.cartes = j.cartes.map(nettoyer);
@@ -272,7 +273,7 @@
     if (S.i < 0) S.i = 0;
     render();
     // La file d'envoi gardée d'avant le rechargement repart dès que le relais est connu.
-    if (envoi.entrees().length && sujetRelais()) envoi.reprendre();
+    if (envoi.entrees().length && relaisConfigure()) envoi.reprendre();
     return true;
   }
 
@@ -600,12 +601,16 @@
   // accepté par le relais ; la file de file_envoi.js le reprend seule.
   function envoyerReponse(c, i, texte) {
     if (!c || !c.id) return Promise.resolve(false);
-    if (!sujetRelais()) { dire('réponse gardée sur le r1'); return Promise.resolve(false); }
-    var corps = JSON.stringify({
-      v: 2, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000), c: texte, i: i + 1
-    });
-    return envoi.ajouter({
-      cle: cleCarte(c), genre: 'reponse', b: c.board, t: c.id, corps: corps
+    if (!relaisConfigure()) { dire('relais non configuré'); return Promise.resolve(false); }
+    // v4 : le texte de l'option ne part plus, seulement son numéro `i` ; le relais
+    // relit le texte dans la carte Hermès (un texte libre ne peut plus être forgé).
+    var corps = { v: 4, g: 'reponse', b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000), i: i + 1 };
+    return signerRelais(corps).then(function (s) {
+      if (!s) { dire('relais non configuré'); return false; }
+      corps.s = s;
+      return envoi.ajouter({
+        cle: cleCarte(c), genre: 'reponse', b: c.board, t: c.id, corps: JSON.stringify(corps)
+      });
     });
   }
 
@@ -657,6 +662,48 @@
     return (S.data && S.data.relais) ? String(S.data.relais) : '';
   }
 
+  function cleRelais() {
+    return (S.data && S.data.relaisCle) ? String(S.data.relaisCle) : '';
+  }
+
+  // Le relais exige le sujet ET la clé de signature : sans clé, rien ne part.
+  function relaisConfigure() {
+    return !!(sujetRelais() && cleRelais());
+  }
+
+  // Signature du message : HMAC-SHA256 en base64 de la chaîne fixe `v|b|t|ts|i`,
+  // calculée par WebCrypto quand il est là, sinon par le repli JavaScript de
+  // chiffrement.js (R1Chiffrement.hmacSha256). Rend une promesse de chaîne base64,
+  // ou '' si la clé est absente ou illisible.
+  function signerRelais(corps) {
+    var cleB64 = cleRelais();
+    if (!cleB64) return Promise.resolve('');
+    var chaine = [corps.v, corps.b, corps.t, corps.ts, corps.i || 0].join('|');
+    function viaJs() {
+      try {
+        var octets = R1Chiffrement.b64Decode(cleB64);
+        if (!octets || octets.length !== 32) return '';
+        var sig = R1Chiffrement.hmacSha256(octets, R1Chiffrement.utf8Encode(chaine));
+        return R1Chiffrement.b64Encode(sig);
+      } catch (e) { return ''; }
+    }
+    var aWebCrypto = typeof crypto !== 'undefined' && crypto && crypto.subtle &&
+      typeof crypto.subtle.importKey === 'function' && typeof crypto.subtle.sign === 'function' &&
+      !R1Chiffrement.repliSeulement;
+    if (aWebCrypto) {
+      try {
+        return crypto.subtle.importKey('raw', R1Chiffrement.b64Decode(cleB64),
+          { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+          .then(function (k) {
+            return crypto.subtle.sign('HMAC', k, R1Chiffrement.utf8Encode(chaine));
+          })
+          .then(function (buf) { return R1Chiffrement.b64Encode(new Uint8Array(buf)); },
+                function () { return viaJs(); });
+      } catch (e) { /* repli JavaScript */ }
+    }
+    return Promise.resolve(viaJs());
+  }
+
   // Message court dans le pied : « coche envoyée au fix », puis retour au relevé.
   function dire(texte) {
     if (!el.etat) return;
@@ -676,29 +723,33 @@
     } else dire("en attente d'envoi");
   }
 
-  // Annulation d'une coche déjà partie : message v3 sur le même sujet, appliqué par le
+  // Annulation d'une coche déjà partie : message v4 signé sur le même sujet, appliqué par le
   // relais en commentaire « annulé sur le r1 », sans second déblocage. Une annulation
   // sans coche préalable est ignorée par le relais.
   function envoyerAnnulation(c) {
     if (!c || !c.id) return Promise.resolve(false);
-    if (!sujetRelais()) return Promise.resolve(false);
-    var corps = JSON.stringify({
-      v: 3, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000)
-    });
-    return envoi.ajouter({
-      cle: cleCarte(c), genre: 'annulation', b: c.board, t: c.id, corps: corps
+    if (!relaisConfigure()) { dire('relais non configuré'); return Promise.resolve(false); }
+    var corps = { v: 4, g: 'annulation', b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000), i: 0 };
+    return signerRelais(corps).then(function (s) {
+      if (!s) { dire('relais non configuré'); return false; }
+      corps.s = s;
+      return envoi.ajouter({
+        cle: cleCarte(c), genre: 'annulation', b: c.board, t: c.id, corps: JSON.stringify(corps)
+      });
     });
   }
 
   function envoyerCoche(c) {
     if (!c || !c.id) return Promise.resolve(false);
-    if (!sujetRelais()) { dire('coche gardée sur le r1'); return Promise.resolve(false); }
+    if (!relaisConfigure()) { dire('relais non configuré'); return Promise.resolve(false); }
     if (!STATUTS_DECISION[c.statut]) { dire('carte non bloquée : gardée sur le r1'); return Promise.resolve(false); }
-    var corps = JSON.stringify({
-      v: 1, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000)
-    });
-    return envoi.ajouter({
-      cle: cleCarte(c), genre: 'coche', b: c.board, t: c.id, corps: corps
+    var corps = { v: 4, g: 'coche', b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000), i: 0 };
+    return signerRelais(corps).then(function (s) {
+      if (!s) { dire('relais non configuré'); return false; }
+      corps.s = s;
+      return envoi.ajouter({
+        cle: cleCarte(c), genre: 'coche', b: c.board, t: c.id, corps: JSON.stringify(corps)
+      });
     });
   }
 
@@ -1118,7 +1169,7 @@
         enFile: envoi.entrees().length
       } : null,
       reponseLab: el.repLab ? el.repLab.textContent : null,
-      relais: { pret: !!sujetRelais(), v: S.data ? S.data.relaisV : 0, dernierEnvoi: S.dernierEnvoi },
+      relais: { pret: relaisConfigure(), v: S.data ? S.data.relaisV : 0, dernierEnvoi: S.dernierEnvoi },
       case: el.case ? {
         hidden: !!el.case.hidden,
         pressed: el.case.getAttribute('aria-pressed'),

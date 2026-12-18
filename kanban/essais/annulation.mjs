@@ -5,11 +5,11 @@
 //   node kanban/essais/annulation.mjs
 //
 // Vérifie les points de la carte :
-//   1. décocher envoie un message d'annulation (v3, genre « annulation ») ;
+//   1. décocher envoie un message d'annulation (v4 signé, genre « annulation ») ;
 //   2. décochée avant l'envoi, la coche sort de la file sans message ;
 //   3. app.js branche l'annulation sur basculerCase et le pied de page ;
-//   4. le relais (kanban/outil/relais_coches.py) lit v3 comme une annulation
-//      (les tests unitaires sont dans kanban/outil/test_relais_annulation.py).
+//   4. le relais (kanban/outil/relais_coches.py) exige une signature v4 valide et
+//      lit le genre « annulation » (tests unitaires dans kanban/outil/test_relais_*.py).
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,7 +22,9 @@ const FileEnvoi = require('../file_envoi.js');
 
 const SUJET = 'sujet-relais-prive';
 const CLE = 'usine/t_abc123';
-const CORPS_ANNULATION = JSON.stringify({ v: 3, b: 'usine', t: 't_abc123', ts: 1 });
+const CORPS_ANNULATION = JSON.stringify({
+  v: 4, g: 'annulation', b: 'usine', t: 't_abc123', ts: 1, i: 0, s: 'c2lnbmF0dXJl'
+});
 
 function stockage() {
   const m = new Map();
@@ -63,7 +65,7 @@ const entreeAnnulation = () => ({
 });
 const entreeCoche = () => ({
   cle: CLE, genre: 'coche', b: 'usine', t: 't_abc123',
-  corps: JSON.stringify({ v: 1, b: 'usine', t: 't_abc123', ts: 1 })
+  corps: JSON.stringify({ v: 4, g: 'coche', b: 'usine', t: 't_abc123', ts: 1, i: 0, s: 'c2lnbmF0dXJl' })
 });
 
 let n = 0;
@@ -75,7 +77,7 @@ const essai = async (titre, corps) => {
 
 // --- 1. l'annulation part sur le sujet privé, avec son titre ---------------
 
-await essai("une annulation part en POST v3 sur le sujet privé, titre « r1 annulation »", async () => {
+await essai("une annulation part en POST v4 signé sur le sujet privé, titre « r1 annulation »", async () => {
   const st = stockage();
   const f = fetchSimule('ok');
   const { file, journal } = pile(st, f);
@@ -88,7 +90,9 @@ await essai("une annulation part en POST v3 sur le sujet privé, titre « r1 ann
   assert.equal(f.appels[0].params.method, 'POST');
   assert.equal(f.appels[0].params.headers['X-Title'], 'r1 annulation');
   assert.equal(f.appels[0].params.body, CORPS_ANNULATION);
-  assert.equal(JSON.parse(f.appels[0].params.body).v, 3, 'message v3');
+  assert.equal(JSON.parse(f.appels[0].params.body).v, 4, 'message v4');
+  assert.equal(JSON.parse(f.appels[0].params.body).g, 'annulation', 'genre annulation');
+  assert.equal(JSON.parse(f.appels[0].params.body).s, 'c2lnbmF0dXJl', 'signature présente');
   assert.equal(file.enAttente(CLE), false);
   assert.equal(file.etat(CLE), 'envoyee');
   assert.deepEqual(journal.map((j) => j.genre), ['annulation', 'annulation']);
@@ -139,12 +143,14 @@ await essai("la coche puis l'annulation sur la même carte : la dernière rempla
 
 // --- 3. app.js : décocher appelle l'annulation ------------------------------
 
-await essai("app.js envoie v3 quand on décoche une coche déjà partie, et retire une coche en attente", async () => {
+await essai("app.js envoie v4 signé quand on décoche une coche déjà partie, et retire une coche en attente", async () => {
   const app = readFileSync(ici('../app.js'), 'utf8');
 
-  // Le message d'annulation : v3, tableau et carte de la carte décochée.
+  // Le message d'annulation : v4 signé, tableau et carte de la carte décochée.
   assert.match(app, /function envoyerAnnulation\(c\)/);
-  assert.match(app, /v:\s*3,\s*b:\s*c\.board,\s*t:\s*c\.id,\s*ts:/);
+  assert.match(app, /v:\s*4,\s*g:\s*'annulation',\s*b:\s*c\.board,\s*t:\s*c\.id,\s*ts:/);
+  assert.match(app, /signerRelais\(corps\)/);
+  assert.match(app, /corps\.s = s/);
   assert.match(app, /genre:\s*'annulation'/);
 
   // basculerCase : une coche encore en file sort sans message ; sinon annulation.
@@ -163,12 +169,19 @@ await essai("app.js envoie v3 quand on décoche une coche déjà partie, et reti
   assert.ok(app.includes(`var VERSION = '${version}'`), 'version reportée dans app.js (' + version + ')');
 });
 
-// --- 4. le relais sait lire le message v3 -----------------------------------
+// --- 4. le relais exige une signature v4 valide --------------------------
 
-await essai('le relais distingue le message v3 et ne le prend pas pour une coche', async () => {
+await essai('le relais exige une signature v4 valide avant de lire le genre', async () => {
   const relais = readFileSync(ici('../outil/relais_coches.py'), 'utf8');
-  assert.match(relais, /VERSIONS\s*=\s*\(1,\s*2,\s*3\)/);
-  assert.match(relais, /version == 3:\s*\n\s*return board, task, quand, "", "annulation"/);
+  assert.match(relais, /VERSION\s*=\s*4/);
+  assert.match(relais, /VERSIONS\s*=\s*\(VERSION,\)/);
+  assert.match(relais, /hmac\.new\(cle, message, hashlib\.sha256\)/);
+  assert.match(relais, /"signature absente"/);
+  assert.match(relais, /"signature invalide"/);
+  assert.match(relais, /"version inconnue \(v=%s, attendu v=%d\)"/);
+  assert.match(relais, /BOARDS_SURVEILLES\s*=\s*\("jules", "labess", "vente", "stores", "usine", "voxwrist", "prod"\)/);
+  assert.match(relais, /if genre == "reponse":[\s\S]*?options_de_carte\(module, board, task\)/);
+  assert.match(relais, /genre == "annulation"/);
   assert.match(relais, /"annulé sur le r1 le %s" % moment/);
   assert.match(relais, /MARQUES_COCHE\s*=\s*\("coché sur le r1", "choisi sur le r1"\)/);
   assert.match(relais, /\["comment", task, texte, "--author", "relais"\]/);

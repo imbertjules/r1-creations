@@ -1,5 +1,26 @@
 # Historique — Kanban
 
+## 1.10.0 — 2026-12-18
+
+- **Messages du relais signés (v4).** Chaque message (coche, réponse, annulation) porte
+  `v: 4`, son genre `g` et `s`, la signature HMAC-SHA256 en base64 de la chaîne fixe
+  `v|b|t|ts|i`. La clé de 32 octets est dans le champ `cle` de
+  `/opt/data/secrets/relais-coches.json` (créée au démarrage par le relais, fichier en
+  0600) et part dans l'enveloppe chiffrée `"relais": {"v": 4, "topic": …, "cle": …}`.
+  Sans `cle`, la carte n'envoie rien et affiche « relais non configuré ».
+- **Réponse sans texte libre.** Une réponse n'envoie plus le texte de l'option (`c`),
+  seulement son numéro `i` ; le relais relit l'option dans la carte Hermès et refuse un
+  numéro inconnu.
+- **Tableaux en liste blanche.** Le relais n'agit que sur `BOARDS_SURVEILLES` ; tout
+  message sans signature valide, d'une version v1 à v3, ou sur un autre tableau est
+  journalisé « IGNORE … » avec la raison.
+- **Quota rejoué.** Un message refusé pour HTTP 429 (Hermès ou ntfy) ou pour le quota
+  local de six messages par minute est gardé et rejoué au tour suivant.
+- `chiffrement.js` gagne `hmacSha256` (repli quand WebCrypto manque), reporté à
+  l'identique dans toutes ses copies.
+- Essai rejouable : `node kanban/essais/signature.mjs` ; tests unitaires :
+  `python3 -m unittest discover -s kanban/outil`.
+
 ## 1.9.0 — 2026-12-18
 
 - **Liste vide publiée et affichée.** Les relevés et rapports kanban acceptent zéro carte
