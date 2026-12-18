@@ -193,7 +193,7 @@
 
   function boardsDispo() {
     if (!S.data) return ['tous'];
-    return ['tous'].concat(S.data.boards.map(function (b) { return b.slug; }));
+    return ['tous'].concat(S.data.boards.filter(function (b) { return b.ouverts > 0; }).map(function (b) { return b.slug; }));
   }
 
   function statutsDispo() {

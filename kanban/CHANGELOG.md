@@ -7,6 +7,7 @@
   l'enveloppe chiffrée est publiée comme les autres.
 - L'écran affiche « Rien à faire » avec la date du relevé ; les pastilles de filtre restent
   lisibles et la clé mémorisée n'est plus effacée par le verrou (une liste vide est valide).
+- Les tableaux sans carte ouverte n'entrent pas dans le cycle des filtres.
 - Essai rejouable : `node kanban/essais/liste_vide.mjs`.
 
 ## 1.8.0 — 2026-12-18
