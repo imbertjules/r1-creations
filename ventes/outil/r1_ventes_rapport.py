@@ -51,6 +51,7 @@ import urllib.request
 import tempfile
 from email.header import decode_header, make_header
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 CRED = Path(os.environ.get("CRED_SH") or "/opt/data/scripts/cred.sh")
 IMAP_HOTE = "imap.gmail.com"
@@ -75,7 +76,7 @@ def _module_chiffrement():
 DEFAUT_CSV = Path("/opt/data/ventes/garmin")
 DEFAUT_KIEZELPAY = Path("/opt/data/ventes/kiezelpay")
 DEFAUT_SORTIE = Path("/opt/data/workspace/r1-creations/ventes")
-PARIS = dt.timezone(dt.timedelta(hours=1))  # heure d hiver ; suffisant pour dater un releve
+PARIS = ZoneInfo("Europe/Paris")  # heure locale : UTC+1 en hiver, UTC+2 en été
 
 #: En-tete des lignes de vente dans l export CSV de Garmin.
 ENTETE_VENTES = ("Transaction Date,Settlement Date,App ID,Title,Developer Name,"
@@ -140,19 +141,44 @@ def _date(mon: str, jour: str, an: str) -> dt.date:
     return dt.date(int(an), MOIS[mon], int(jour))
 
 
+def jour_paris(valeur: str) -> str | None:
+    """Date locale Europe/Paris d un horodatage d export, au format ``AAAA-MM-JJ``.
+
+    Les exports Garmin datent les ventes en UTC (« 2026-06-30 23:30:00 UTC ») :
+    une vente tardive peut donc tomber le lendemain à Paris (UTC+2 en été).
+    Une valeur déjà réduite à une date (sans fuseau) est gardée telle quelle.
+    """
+    texte = (valeur or "").strip()
+    if not texte:
+        return None
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", texte):
+        return texte
+    if texte.endswith(" UTC"):
+        texte = texte[:-4] + "+00:00"
+    try:
+        quand = dt.datetime.fromisoformat(texte)
+    except ValueError:
+        return None
+    if quand.tzinfo is None:
+        return None
+    return quand.astimezone(PARIS).date().isoformat()
+
+
 def releve_garmin() -> dict:
     """Dernier courriel « Your Sales Report Is Ready » : periode annoncee + date."""
     import imaplib
 
-    M = imaplib.IMAP4_SSL(IMAP_HOTE, 993, timeout=60)
+    M = None
     try:
+        M = imaplib.IMAP4_SSL(IMAP_HOTE, 993, timeout=60)
         M.login("imbertjules@gmail.com", mot_de_passe())
-    except imaplib.IMAP4.error as e:
-        raise Echec(f"connexion IMAP refusee ({str(e)[:120]})")
-    try:
-        M.select(IMAP_DOSSIER, readonly=True)
+        typ, _ = M.select(IMAP_DOSSIER, readonly=True)
+        if typ != "OK":
+            raise Echec(f"dossier IMAP illisible ({typ})")
         typ, data = M.search(None, "SUBJECT", '"%s"' % SUJET)
-        ids = (data[0] or b"").split() if typ == "OK" else []
+        if typ != "OK":
+            raise Echec(f"recherche IMAP refusee ({typ})")
+        ids = (data[0] or b"").split()
         if not ids:
             raise Echec("aucun courriel Garmin de releve de ventes dans la boite")
         for uid in reversed(ids):
@@ -186,31 +212,47 @@ def releve_garmin() -> dict:
                 "fin": fin.isoformat(),
             }
         raise Echec("courriels de releve Garmin trouves, mais aucun avec une periode lisible")
+    except Echec:
+        raise
+    except imaplib.IMAP4.error as e:
+        raise Echec(f"erreur IMAP pendant la lecture des ventes : {str(e)[:160]}")
+    except OSError as e:
+        raise Echec(f"connexion IMAP impossible : {type(e).__name__} {str(e)[:160]}")
     finally:
-        try:
-            M.logout()
-        except Exception:
-            pass
+        if M is not None:
+            try:
+                M.logout()
+            except Exception:
+                pass
 
 
 def courriels_kiezelpay() -> int:
     """Nombre de courriels KiezelPay dans la boite (mesure, pas supposition)."""
     import imaplib
 
-    M = imaplib.IMAP4_SSL(IMAP_HOTE, 993, timeout=60)
+    M = None
     try:
+        M = imaplib.IMAP4_SSL(IMAP_HOTE, 993, timeout=60)
         M.login("imbertjules@gmail.com", mot_de_passe())
-    except imaplib.IMAP4.error:
-        return -1
-    try:
-        M.select(IMAP_DOSSIER, readonly=True)
+        typ, _ = M.select(IMAP_DOSSIER, readonly=True)
+        if typ != "OK":
+            raise Echec(f"dossier IMAP illisible ({typ})")
         typ, data = M.search(None, "X-GM-RAW", '"kiezelpay"')
-        return len((data[0] or b"").split()) if typ == "OK" else -1
+        if typ != "OK":
+            raise Echec(f"recherche IMAP refusee ({typ})")
+        return len((data[0] or b"").split())
+    except Echec:
+        raise
+    except imaplib.IMAP4.error as e:
+        raise Echec(f"erreur IMAP pendant le comptage KiezelPay : {str(e)[:160]}")
+    except OSError as e:
+        raise Echec(f"connexion IMAP impossible : {type(e).__name__} {str(e)[:160]}")
     finally:
-        try:
-            M.logout()
-        except Exception:
-            pass
+        if M is not None:
+            try:
+                M.logout()
+            except Exception:
+                pass
 
 
 # --- exports CSV -------------------------------------------------------------
@@ -231,8 +273,8 @@ def lire_export(chemin: Path) -> dict:
             net = float(r["Developer Share"])
         except (TypeError, ValueError):
             continue
-        jour = (r.get("Transaction Date") or "")[:10]
-        if not re.match(r"^\d{4}-\d{2}-\d{2}$", jour):
+        jour = jour_paris(r.get("Transaction Date") or "")
+        if jour is None:
             continue
         ventes.append({
             "jour": jour,
@@ -357,12 +399,14 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None)
 
     lignes = [{"jour": v["jour"], "net": v["net"]} for v in retenues]
     lignes += [{"jour": a["jour"], "net": a["net_usd"] * taux} for a in kp_retenues]
+    # Dates deja locales (Europe/Paris) : le mois et l annee sont ceux des
+    # dernieres ventes, pas ceux de la fin annoncee de la periode.
     par_mois = {}
     for v in lignes:
         par_mois[v["jour"][:7]] = par_mois.get(v["jour"][:7], 0.0) + v["net"]
     mois_courant = max(par_mois) if par_mois else dernier[:7]
     ventes_mois = [v for v in lignes if v["jour"][:7] == mois_courant]
-    annee = fin.year
+    annee = int(dernier[:4])
     ventes_annee = [v for v in lignes if v["jour"][:4] == str(annee)]
 
     # Periode precedente de meme duree, seulement si un export la couvre.
