@@ -73,9 +73,10 @@ class VerifierSujets(unittest.TestCase):
             with self.assertRaises(Echec):
                 verifier_sujets(data)
 
-    def test_releve_vide_echec(self):
-        with self.assertRaises(Echec):
-            verifier_sujets({"total": 0, "sujets": []})
+    def test_releve_vide_valide(self):
+        data = {"total": 0, "sujets": []}
+        verifier_sujets(data)
+        self.assertEqual(data, {"total": 0, "sujets": []})
 
 
 if __name__ == "__main__":

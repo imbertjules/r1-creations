@@ -774,8 +774,11 @@ def _defaut_sujet(s: dict, vus: set[str]) -> str | None:
 
 
 def verifier_sujets(data: dict) -> None:
-    if not data.get("sujets"):
-        raise Echec("relevé sans sujet")
+    if not isinstance(data.get("sujets"), list):
+        raise Echec("relevé sans liste de sujets")
+    if not data["sujets"]:
+        data["total"] = 0
+        return
     vus: set[str] = set()
     gardes: list[dict] = []
     ecartes: list[str] = []
@@ -995,7 +998,16 @@ def collecter(source: Path) -> dict:
                 continue
             retenues.append((ordre, {**t, "_board": slug}))
     if not retenues:
-        raise Echec("aucune carte retenue sur les tableaux Hermes")
+        data = {
+            "version": 1,
+            "maj": maintenant.isoformat(timespec="seconds"),
+            "source": ("relevé automatique des tableaux Hermes kanban (jules, labess, vente, "
+                       "stores, usine, voxwrist, prod) et des PR AppGallery sur GitHub"),
+            "total": 0,
+            "sujets": [],
+        }
+        verifier_sujets(data)
+        return data
 
     shows: dict[str, dict] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:

@@ -1,6 +1,6 @@
 # Kanban — création r1
 
-- **Version :** 1.8.0
+- **Version :** 1.9.0
 - **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/kanban/
 - **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/file_envoi.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`

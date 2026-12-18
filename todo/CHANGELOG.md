@@ -1,5 +1,13 @@
 # Historique — En cours (todo)
 
+## 1.5.0 — 2026-12-18
+
+- **Liste vide publiée et affichée.** Quand il n'y a plus rien à faire, le relevé et le
+  rapport acceptent une liste vide (0 sujet), la chiffrent et la publient comme les autres.
+- L'écran affiche « Rien à faire », la date du relevé dans le pied, et la clé mémorisée
+  n'est plus effacée par le verrou (une liste vide est valide).
+- Essai rejouable : `node todo/essais/liste_vide.mjs`.
+
 ## 1.4.0 — 2026-12-18
 
 - Rechargement de la liste quand la carte revient au premier plan (`visibilitychange`) et toutes

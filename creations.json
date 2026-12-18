@@ -31,7 +31,7 @@
       "description": "Tes sujets ouverts, un par écran",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "date": "2026-12-18"
     },
     {
@@ -61,7 +61,7 @@
       "description": "Les cartes ouvertes de l'usine, par tableau et par statut",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "date": "2026-12-18"
     }
   ]

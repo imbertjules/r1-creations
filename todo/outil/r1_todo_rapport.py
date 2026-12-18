@@ -131,8 +131,8 @@ def main() -> int:
     try:
         source = Path(a.source)
         data = json.loads(source.read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or not isinstance(data.get("sujets"), list) or not data["sujets"]:
-            raise Echec("source sans sujets")
+        if not isinstance(data, dict) or not isinstance(data.get("sujets"), list):
+            raise Echec("source sans liste de sujets")
     except (OSError, ValueError, Echec) as e:
         print(f"ECHEC : source illisible ({e}) — data.json inchangé", file=sys.stderr)
         return 2

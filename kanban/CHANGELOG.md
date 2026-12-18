@@ -1,5 +1,14 @@
 # Historique — Kanban
 
+## 1.9.0 — 2026-12-18
+
+- **Liste vide publiée et affichée.** Les relevés et rapports kanban acceptent zéro carte
+  ouverte : les tableaux surveillés restent listés à 0 (colonnes vides lisibles) et
+  l'enveloppe chiffrée est publiée comme les autres.
+- L'écran affiche « Rien à faire » avec la date du relevé ; les pastilles de filtre restent
+  lisibles et la clé mémorisée n'est plus effacée par le verrou (une liste vide est valide).
+- Essai rejouable : `node kanban/essais/liste_vide.mjs`.
+
 ## 1.8.0 — 2026-12-18
 
 - **Un appui long ne clique plus.** Après un appui long, le clic qui suit est avalé

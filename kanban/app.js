@@ -15,7 +15,7 @@
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste), annule la réponse, retourne à la liste.
 
-  var VERSION = '1.8.0';
+  var VERSION = '1.9.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
@@ -251,8 +251,7 @@
   }
 
   function appliquer(j, frais, lu) {
-    if (!j || j.v !== 1 || !Array.isArray(j.cartes) || !j.cartes.length) return false;
-    if (!Array.isArray(j.boards) || !j.boards.length) return false;
+    if (!j || j.v !== 1 || !Array.isArray(j.cartes) || !Array.isArray(j.boards)) return false;
     S.data = {
       genere: typeof j.genere === 'string' ? j.genere : '',
       genere_ts: Number(j.genere_ts) || 0,
@@ -365,10 +364,13 @@
       el.n.textContent = '--';
       el.tot.textContent = '0';
       el.prog.style.width = '0%';
-      montrerMessage('Aucune carte', S.cartes.length
-        ? 'aucune carte dans ce filtre : change un filtre ou appuie longuement'
-        : 'la carte lit data.json');
-      setEtat('vide');
+      if (S.cartes.length) {
+        montrerMessage('Aucune carte', 'aucune carte dans ce filtre : change un filtre ou appuie longuement');
+      } else {
+        montrerMessage('Rien à faire', 'aucune carte ouverte · relevé du ' +
+          (court(S.data.genere) || maintenant()));
+      }
+      setEtat(S.cartes.length ? 'vide' : 'pret');
       pied();
       return;
     }
@@ -1065,8 +1067,7 @@
         prefixe: PREFIXE,
         url: DATA_URL,
         valider: function (j) {
-          return !!(j && j.v === 1 && Array.isArray(j.cartes) && j.cartes.length &&
-                    Array.isArray(j.boards) && j.boards.length);
+          return !!(j && j.v === 1 && Array.isArray(j.cartes) && Array.isArray(j.boards));
         },
         surDonnees: function (obj, infos) { appliquer(obj, infos.frais, infos.lu); }
       });

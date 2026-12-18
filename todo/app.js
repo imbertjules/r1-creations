@@ -7,7 +7,7 @@
   // Le filtre bascule entre ce qui attend toi et tout.
   // Cache : la derniere liste connue est gardee dans creationStorage.
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   var DATA_URL = 'data.json';
   var KEY_MODE = 'r1.todo.mode.v1';
   var KEY_COCHES = 'r1.todo.coches.v1';
@@ -22,6 +22,7 @@
     maj: null,
     lu: null,
     frais: false,
+    recu: false,
     etat: 'chargement'
   };
 
@@ -133,8 +134,24 @@
       return;
     }
     if (!S.liste.length) {
-      el.etat.textContent = 'aucune liste';
-      el.footer.setAttribute('data-off', '1');
+      if (!S.recu) {
+        el.etat.textContent = 'aucune liste';
+        el.footer.setAttribute('data-off', '1');
+        return;
+      }
+      if (S.frais) {
+        var msVide = anciennete(S.maj);
+        if (msVide !== null && msVide > SEUIL_VIEUX) {
+          el.etat.textContent = 'relevé du ' + (court(S.maj) || maintenant()) + ' · il y a ' + duree(msVide);
+          el.footer.setAttribute('data-off', '1');
+        } else {
+          el.etat.textContent = 'relevé du ' + (court(S.maj) || maintenant());
+          el.footer.setAttribute('data-off', '0');
+        }
+      } else {
+        el.etat.textContent = 'hors ligne ' + (S.lu || court(S.maj) || '');
+        el.footer.setAttribute('data-off', '1');
+      }
       return;
     }
     if (S.frais) {
@@ -203,22 +220,23 @@
     if (el.corps) el.corps.scrollTop = 0;
 
     if (!v.length) {
+      var vide = S.recu && !S.liste.length;
       el.n.textContent = '--';
-      el.tot.textContent = S.liste.length ? '0' : '--';
+      el.tot.textContent = (S.recu || S.liste.length) ? '0' : '--';
       el.prog.style.width = '0%';
-      el.titre.textContent = S.liste.length ? 'rien dans ce filtre' : 'aucune liste';
+      el.titre.textContent = vide ? 'Rien à faire' : (S.liste.length ? 'rien dans ce filtre' : 'aucune liste');
       el.pt.setAttribute('data-toi', '0');
       el.qui.textContent = '';
       el.age.textContent = '';
-      el.manque.textContent = S.liste.length
-        ? 'aucun sujet dans ce filtre'
-        : 'la carte lit data.json';
-      el.geste.textContent = S.liste.length
-        ? 'appuie sur le filtre en haut'
-        : 'vérifie le réseau, puis rouvre';
+      el.manque.textContent = vide
+        ? 'aucun sujet ouvert'
+        : (S.liste.length ? 'aucun sujet dans ce filtre' : 'la carte lit data.json');
+      el.geste.textContent = vide
+        ? 'relevé du ' + (court(S.maj) || maintenant())
+        : (S.liste.length ? 'appuie sur le filtre en haut' : 'vérifie le réseau, puis rouvre');
       if (el.case) el.case.hidden = true;
       if (el.titre) el.titre.setAttribute('data-fait', '0');
-      setEtat('vide');
+      setEtat(vide ? 'pret' : 'vide');
       pied();
       ajuster();
       return;
@@ -320,9 +338,10 @@
   }
 
   function appliquer(brut, frais, lu) {
-    if (!brut || !brut.sujets || !brut.sujets.length) return false;
+    if (!brut || !Array.isArray(brut.sujets)) return false;
     S.liste = brut.sujets.map(nettoyer);
     S.maj = brut.maj || null;
+    S.recu = true;
     S.frais = !!frais;
     if (!frais) S.lu = lu || brut.lu || court(brut.maj);
     render();
@@ -424,7 +443,7 @@
     R1Verrou.demarrer({
       prefixe: 'r1.todo',
       url: DATA_URL,
-      valider: function (d) { return !!(d && d.sujets && d.sujets.length); },
+      valider: function (d) { return !!(d && Array.isArray(d.sujets)); },
       surDonnees: function (obj, infos) {
         appliquer(obj, infos.frais, infos.lu);
       }
