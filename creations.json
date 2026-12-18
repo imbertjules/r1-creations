@@ -11,8 +11,8 @@
       "description": "Telecommande Spotify pour r1 : lecture, pause, precedent, suivant.",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.0.0",
-      "date": "2026-12-15"
+      "version": "1.1.0",
+      "date": "2026-12-18"
     },
     {
       "id": "ptt",
