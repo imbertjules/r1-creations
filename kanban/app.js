@@ -15,7 +15,7 @@
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste), annule la réponse, retourne à la liste.
 
-  var VERSION = '1.7.0';
+  var VERSION = '1.8.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
@@ -784,6 +784,7 @@
   function debutAppuiLong() {
     if (S.appuiLong) return;
     S.appuiLong = true;
+    ignorerClicJusqua = Date.now() + 400;
     if (el.appuiLong) {
       el.appuiLong.textContent = texteAppuiLong();
       el.appuiLong.hidden = false;
@@ -794,6 +795,7 @@
   function finAppuiLong(annuler) {
     if (!S.appuiLong) return;
     S.appuiLong = false;
+    ignorerClicJusqua = Date.now() + 400;
     if (el.appuiLong) el.appuiLong.hidden = true;
     if (el.ecran) el.ecran.removeAttribute('data-appui-long');
     if (!annuler) actionAppuiLong();
@@ -926,6 +928,15 @@
     document.addEventListener('pointerdown', pointerDown);
     document.addEventListener('pointerup', function () { pointerUp(false); });
     document.addEventListener('pointercancel', function () { pointerUp(true); });
+
+    // Un appui long ne clique pas, quel que soit le bouton visé : le clic qui suit
+    // (case, pastille, option, retour, corps) est avalé avant d'atteindre sa cible.
+    document.addEventListener('click', function (ev) {
+      if (Date.now() < ignorerClicJusqua) {
+        ev.stopPropagation();
+        ev.preventDefault();
+      }
+    }, true);
 
     // Appui sur le corps : ouvre la fiche, ou revient à la liste.
     el.ecran.addEventListener('click', function () {

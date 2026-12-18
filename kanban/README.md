@@ -1,6 +1,6 @@
 # Kanban — création r1
 
-- **Version :** 1.7.0
+- **Version :** 1.8.0
 - **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/kanban/
 - **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/file_envoi.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
@@ -13,10 +13,12 @@ statut, titre, âge de mise à jour, et le motif de blocage ou le prochain pas t
 la carte. Les cartes terminées et archivées sont exclues du parcours et seulement comptées.
 
 Deux filtres en haut : **`tab.`** fait défiler les tableaux et **`statut`** fait défiler les
-statuts présents. Les deux se combinent ; un appui long sur le corps efface les filtres. Un
-appui sur le corps ouvre la **fiche détail** (extrait plus long, source et date, défilement à
-la molette) ; un appui sur `retour` dans le pied, sur le corps, un appui long ou Échap revient
-à la liste.
+statuts présents. Les deux se combinent ; un appui long efface les filtres, même commencé
+sur une pastille ou sur la case. Un appui sur le corps ouvre la **fiche détail** (extrait
+plus long, source et date, défilement à la molette) ; un appui sur `retour` dans le pied,
+sur le corps, un appui long ou Échap revient à la liste. Un appui long ne déclenche jamais
+le clic du bouton visé : la case ne se coche pas, la pastille ne change pas de filtre et
+l'option ne part pas.
 
 Une **case à cocher** dans l'entête (liste et fiche détail) marque la carte affichée comme
 faite : appui sur la case au tactile, ou bouton latéral (la molette choisit la carte), ou
@@ -120,7 +122,8 @@ Options : `--simuler`, `--source CHEMIN`, `--publier` (relevé) ; `--simuler`, `
 - Appui sur le corps : ouvre la fiche détail / retourne à la liste.
 - Appui sur `retour` (pied de la fiche détail) : retourne à la liste.
 - Appui sur `tab.` ou `statut` : filtre suivant.
-- Appui long : efface les filtres (liste) ou retourne à la liste (détail).
+- Appui long : efface les filtres (liste) ou retourne à la liste (détail) ; le clic du
+  bouton visé (case, pastille, option, `retour`) n'est pas déclenché.
 - Clavier (test bureau) : flèches, Entrée/Espace, Échap, `f`, `g`, `c` (cocher / décocher),
   `R` (recharger), `L`.
 - Rechargement automatique : au retour au premier plan (`visibilitychange`) et toutes les

@@ -1,5 +1,15 @@
 # Historique — Kanban
 
+## 1.8.0 — 2026-12-18
+
+- **Un appui long ne clique plus.** Après un appui long, le clic qui suit est avalé
+  quel que soit le bouton visé : plus de coche involontaire sur la case, de filtre
+  changé par une pastille ni de réponse envoyée par une option. Le corps de la carte
+  était déjà filtré ; la case, `tab.`, `statut`, `retour` et les options le sont aussi.
+- L'appui long garde son effet : effacer les filtres (liste), annuler la réponse ou
+  quitter la fiche détail.
+- Essai rejouable : `node kanban/essais/appui_long.mjs`.
+
 ## 1.7.0 — 2026-12-18
 
 - **Relevé relu tout seul.** Le rechargement part au retour au premier plan
