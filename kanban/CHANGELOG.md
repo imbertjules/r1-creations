@@ -1,5 +1,20 @@
 # Historique — Kanban
 
+## 1.6.0 — 2026-12-18
+
+- **Décocher prévient le fix.** Décocher une carte dont la coche est déjà partie envoie
+  un message d'annulation au relais (v3 `{"v":3,"b","t","ts"}` sur le même sujet privé).
+  Le relais écrit un commentaire « annulé sur le r1 le … » (auteur `relais`), **sans**
+  second déblocage : un déblocage déjà fait ne se défait pas.
+- Une annulation **sans coche préalable** (aucun commentaire « coché sur le r1 » /
+  « choisi sur le r1 » sur la carte) est ignorée. Les garde-fous du relais ne changent
+  pas : sujet privé, message de moins d'une heure, une seule fois par message, six par
+  minute.
+- Une carte décochée **avant** l'envoi sort toujours de la file sans message ; une
+  annulation en attente s'affiche « annulée » avec l'état « en attente d'envoi ».
+- Essai rejouable sans réseau : `kanban/essais/annulation.mjs` ; tests unitaires du
+  relais : `python3 -m unittest kanban/outil/test_relais_annulation.py -v`.
+
 ## 1.5.0 — 2026-12-18
 
 - **En attente d'envoi.** Une réponse ou une coche n'est plus affichée « envoyée » avant

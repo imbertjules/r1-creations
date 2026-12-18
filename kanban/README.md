@@ -1,6 +1,6 @@
 # Kanban — création r1
 
-- **Version :** 1.5.0
+- **Version :** 1.6.0
 - **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/kanban/
 - **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/file_envoi.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
@@ -61,7 +61,12 @@ déblocage. Latence mesurée : quelques secondes (relevé du sujet toutes les 3 
   attente de décision : une coche rejouée ne débloque rien deux fois.
 - Une carte qui n'est pas en attente (à faire, prête, planifiée, en cours) reste
   locale : il n'y a rien à débloquer, le pied de page le dit.
-- Décocher ne retire rien côté fix : un déblocage ne se défait pas.
+- Décocher une coche **déjà partie** envoie une **annulation** au relais (message v3
+  `{"v":3,"b","t","ts"}` sur le même sujet) : le relais écrit un commentaire « annulé sur
+  le r1 le … » (auteur `relais`), sans assigner ni débloquer — un déblocage déjà fait ne
+  se refait pas. Une annulation sans coche préalable (aucun commentaire « coché sur le
+  r1 » / « choisi sur le r1 » sur la carte) est ignorée. Décochée avant l'envoi, la
+  coche sort simplement de la file.
 - Le bouton de Pilotage reste la voie pour **choisir une option** dans une carte de
   décision : la coche dit « fait », elle ne choisit pas entre deux réponses.
 

@@ -9,11 +9,13 @@
   // réponse).
   // Bouton latéral : coche la carte simple, ouvre la réponse d'une carte à choix puis
   // met l'option retenue dans la file d'envoi (file_envoi.js).
+  // Décocher une coche : si elle n'est pas encore partie elle sort de la file ; sinon
+  // un message d'annulation (v3) part au relais, qui écrit « annulé sur le r1 ».
   // Appui sur le corps : ouvre la fiche détail / retourne à la liste.
   // Appui sur une pastille : filtre tableau ou statut.
   // Appui long : efface les filtres (liste), annule la réponse, retourne à la liste.
 
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
   var PREFIXE = 'r1.kanban';
   var DATA_URL = 'data.json';
   var CLE_FILTRES = PREFIXE + '.filtres.v1';
@@ -434,11 +436,21 @@
     return n;
   }
 
+  // Genre de l'entrée en attente pour cette carte : '' s'il n'y en a pas.
+  function genreEnFile(k) {
+    var l = envoi.entrees();
+    for (var i = 0; i < l.length; i++) {
+      if (l[i].cle === k) return String(l[i].genre || '');
+    }
+    return '';
+  }
+
   function majCase(c) {
     var options = optionsDe(c);
     var reponse = reponseDe(c);
     var fait = c ? estCochee(c) : false;
     var attente = !!(c && envoi.enAttente(cleCarte(c)));
+    var annulation = !fait && attente && genreEnFile(cleCarte(c)) === 'annulation';
     if (el.case) {
       el.case.hidden = !c;
       el.case.setAttribute('data-envoi', attente ? 'attente' : '0');
@@ -454,8 +466,9 @@
         el.case.setAttribute('aria-pressed', fait ? 'true' : 'false');
         el.case.setAttribute('aria-label', fait
           ? (attente ? "Coche en attente d'envoi" : 'Décocher cette carte')
-          : 'Cocher cette carte');
-        if (el.caseLib) el.caseLib.textContent = fait ? (attente ? 'en attente' : 'fait') : 'à faire';
+          : (annulation ? "Annulation en attente d'envoi" : 'Cocher cette carte'));
+        if (el.caseLib) el.caseLib.textContent = fait ? (attente ? 'en attente' : 'fait')
+          : (annulation ? 'annulée' : 'à faire');
       }
     }
     if (el.titre) el.titre.setAttribute('data-fait', (c && (fait || reponse)) ? '1' : '0');
@@ -607,10 +620,15 @@
     if (S.coches[k]) {
       majCase(c);
       envoyerCoche(c);
-    } else {
-      // Décochée avant l'envoi : elle sort de la file.
+    } else if (genreEnFile(k) === 'coche') {
+      // Décochée avant l'envoi : la coche n'est jamais partie, elle sort de la file.
       envoi.retirer(k);
       majCase(c);
+    } else {
+      // La coche est peut-être déjà au fix : sans message, il la garde. On envoie
+      // l'annulation, le relais écrit « annulé sur le r1 » sans rien débloquer.
+      majCase(c);
+      envoyerAnnulation(c);
     }
   }
 
@@ -633,8 +651,24 @@
     if (resultat !== 'attente') S.dernierEnvoi = envoi.dernierEnvoi();
     if (S.data) render();
     if (resultat === 'attente') dire('envoi au fix…');
-    else if (resultat === 'envoyee') dire(entree.genre === 'reponse' ? 'réponse envoyée au fix' : 'coche envoyée au fix');
-    else dire("en attente d'envoi");
+    else if (resultat === 'envoyee') {
+      dire(entree.genre === 'reponse' ? 'réponse envoyée au fix'
+        : (entree.genre === 'annulation' ? 'annulation envoyée au fix' : 'coche envoyée au fix'));
+    } else dire("en attente d'envoi");
+  }
+
+  // Annulation d'une coche déjà partie : message v3 sur le même sujet, appliqué par le
+  // relais en commentaire « annulé sur le r1 », sans second déblocage. Une annulation
+  // sans coche préalable est ignorée par le relais.
+  function envoyerAnnulation(c) {
+    if (!c || !c.id) return Promise.resolve(false);
+    if (!sujetRelais()) return Promise.resolve(false);
+    var corps = JSON.stringify({
+      v: 3, b: c.board, t: c.id, ts: Math.floor(Date.now() / 1000)
+    });
+    return envoi.ajouter({
+      cle: cleCarte(c), genre: 'annulation', b: c.board, t: c.id, corps: corps
+    });
   }
 
   function envoyerCoche(c) {

@@ -29,6 +29,7 @@
   function libelle(genre, etat) {
     if (etat === 'attente') return "en attente d'envoi";
     if (genre === 'reponse') return etat === 'envoyee' ? 'réponse envoyée' : 'réponse attendue';
+    if (genre === 'annulation') return etat === 'envoyee' ? 'annulation envoyée au fix' : 'à faire';
     return etat === 'envoyee' ? 'coche envoyée au fix' : 'à faire';
   }
 
