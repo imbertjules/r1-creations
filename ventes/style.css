@@ -283,3 +283,92 @@ footer[data-frais="0"] #etat { color: var(--accent); }
   color: var(--dim);
   text-decoration: line-through;
 }
+
+/* ---- page 4 : la courbe des ventes par jour ---- */
+
+.chips {
+  display: flex;
+  gap: 4px;
+  margin: 1px 0 5px;
+}
+
+.chip {
+  flex: 1 1 0;
+  height: 20px;
+  padding: 0;
+  font: inherit;
+  font-size: 10px;
+  line-height: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.chip[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.courbe-tete {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 13px;
+  color: var(--dim);
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+
+.courbe-boite {
+  width: 220px;
+  height: 104px;
+}
+
+#c-svg {
+  display: block;
+  width: 220px;
+  height: 104px;
+}
+
+#c-svg text {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 10px;
+  fill: var(--dim);
+}
+
+.courbe-jour {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.courbe-date {
+  font-size: 10px;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+}
+
+.courbe-ventes {
+  font-size: 11px;
+  color: var(--text);
+}
+
+.courbe-net {
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 20px;
+}
+
+.courbe-aide {
+  font-size: 10px;
+  line-height: 13px;
+  color: var(--dim);
+  margin-top: 2px;
+}

@@ -53,6 +53,13 @@ function releveEssai() {
   const debut = new Date(maintenant.getTime() - 30 * 86400000);
   // Reçu il y a 3 h 5 s : l'âge doit s'écrire « il y a 3 h ».
   const recu = new Date(maintenant.getTime() - (3 * 3600 + 5) * 1000);
+  const serie = [];
+  for (let i = 0; i <= 30; i++) {
+    const d = new Date(debut.getTime() + i * 86400000);
+    const ventes = i === 30 ? 2 : (i % 5 === 0 ? 1 : 0);
+    const net = ventes ? Math.round((ventes * 2.5 + i * 0.1) * 100) / 100 : 0;
+    serie.push({ jour: jour(d), ventes, net });
+  }
   return {
     v: 1,
     maj: maintenant.toISOString(),
@@ -62,6 +69,7 @@ function releveEssai() {
       dernier: jour(fin), jours_couverts: 31
     },
     totaux: { ventes: 42, net: 123.45, devise: 'EUR', retours: 2 },
+    serie: serie,
     sources: [{ id: 'garmin', nom: 'Garmin', ventes: 42, net: 123.45, etat: 'lu', retours: 2 }],
     non_lues: [{
       id: 'kiezelpay', nom: 'KiezelPay',
@@ -373,7 +381,7 @@ async function main() {
       };
     })()`;
 
-    for (let page = 1; page <= 3; page++) {
+    for (let page = 1; page <= 4; page++) {
       await jusqua('page ' + page, 'window.__carte().page', (v) => v === page);
       const m = await evaluer(mesure);
       const textePage = await evaluer('document.getElementById("page").textContent');
@@ -390,11 +398,59 @@ async function main() {
         m.doc.l <= LARGEUR && m.doc.h <= HAUTEUR && m.doc.cl === LARGEUR && m.doc.ch === HAUTEUR,
         m.debord.length || m.vues.length ? JSON.stringify({ debord: m.debord, vues: m.vues })
           : JSON.stringify(m.doc));
-      if (page < 3) {
+      if (page < 4) {
         await evaluer('(document.getElementById("page").click(), true)');
         await jusqua('page suivante', 'window.__carte().page', (v) => v === page + 1);
       }
     }
+
+    // 3 bis. page courbe : période (zoom), appui sur une barre, molette, bouton latéral.
+    const courbe0 = await evaluer('window.__carte().courbe');
+    verifier('page 4 montre les 31 jours de la série', !!(courbe0 && courbe0.jours === 31),
+      JSON.stringify(courbe0));
+    verifier('le jour choisi par défaut est le dernier jour avec une vente',
+      !!(courbe0 && courbe0.point && courbe0.point.ventes === 2),
+      JSON.stringify(courbe0 && courbe0.point));
+
+    const clicPuce = async (f) => {
+      await evaluer('(document.querySelector(\'.chip[data-fenetre="' + f + '"]\').click(), true)');
+    };
+    await clicPuce('7');
+    await jusqua('fenêtre 7 jours', 'window.__carte().courbe.jours', (v) => v === 7);
+    const c7 = await evaluer('window.__carte().courbe');
+    verifier('la puce 7 j zoome sur les 7 derniers jours',
+      c7.jours === 7 && c7.au === courbe0.au, JSON.stringify(c7));
+    await clicPuce('14');
+    await jusqua('fenêtre 14 jours', 'window.__carte().courbe.jours', (v) => v === 14);
+    const c14 = await evaluer('window.__carte().courbe');
+    verifier('la puce 14 j zoome sur 14 jours',
+      c14.jours === 14 && c14.au === courbe0.au, JSON.stringify(c14));
+    await clicPuce('0');
+    await jusqua('fenêtre tout', 'window.__carte().courbe.jours', (v) => v === 31);
+
+    // Appui près du bord gauche du graphique : choisit le premier jour affiché.
+    await evaluer('(() => { const svg = document.getElementById("c-svg"); const r = svg.getBoundingClientRect(); ' +
+      'svg.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.left + 2, clientY: r.top + 40 })); return true; })()');
+    const cg = await evaluer('window.__carte().courbe');
+    verifier('un appui sur le graphique choisit le premier jour affiché',
+      !!(cg && cg.point && cg.point.jour === courbe0.du), JSON.stringify(cg && cg.point));
+
+    await evaluer('window.dispatchEvent(new Event("scrollDown")); true');
+    const cg2 = await evaluer('window.__carte().courbe');
+    verifier('la molette avance d un jour sur la courbe, sans changer de page',
+      !!(cg2 && cg2.point && cg2.point.jour > cg.point.jour) &&
+      (await evaluer('window.__carte().page')) === 4, JSON.stringify(cg2 && cg2.point));
+    await evaluer('window.dispatchEvent(new Event("scrollUp")); true');
+    const cg3 = await evaluer('window.__carte().courbe');
+    verifier('la molette recule d un jour sur la courbe',
+      !!(cg3 && cg3.point && cg3.point.jour === cg.point.jour), JSON.stringify(cg3 && cg3.point));
+
+    await evaluer('window.dispatchEvent(new Event("sideClick")); true');
+    const cs = await evaluer('window.__carte().courbe');
+    verifier('le bouton latéral change la période affichée (tout → 7 j)',
+      !!(cs && cs.jours === 7), JSON.stringify(cs));
+    await clicPuce('0');
+    await jusqua('retour à la période complète', 'window.__carte().courbe.jours', (v) => v === 31);
 
     // 4. retour au premier plan : le relevé est relu.
     await evaluer('window.__essaiVis = "hidden"; document.dispatchEvent(new Event("visibilitychange")); true');

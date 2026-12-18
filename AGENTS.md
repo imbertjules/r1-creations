@@ -9,7 +9,7 @@ son dossier ; ne les lire que si la tâche le demande.
 
 | Chemin | Rôle |
 |---|---|
-| `spotify/`, `ptt/`, `todo/`, `ventes/`, `album/`, `kanban/` | une création par dossier : `index.html`, `app.js`, `style.css`, `creation.json`, `VERSION`, `README.md`, `CHANGELOG.md` |
+| `spotify/`, `ptt/`, `todo/`, `ventes/`, `album/`, `kanban/`, `sentry/`, `matomo/` | une création par dossier : `index.html`, `app.js`, `style.css`, `creation.json`, `VERSION`, `README.md`, `CHANGELOG.md` |
 | `_template/` | modèle de départ d'une nouvelle création (protégé par code par défaut) |
 | `outils/nouvelle_creation.py` | copie `_template/` vers un nouveau dossier et met les listes à jour |
 | `outils/verifier.py` | contrôle copies identiques, versions, syntaxe des `app.js` et aller-retour chiffré |
@@ -17,7 +17,8 @@ son dossier ; ne les lire que si la tâche le demande.
 | `outils/maj_liste.py` | régénère `creations.json`, `index.html` et `qr/index.html` |
 | `outils/qr_carte.py` | produit le QR d'une carte dans `qr/` |
 | `outils/chiffrement.py`, `outils/chiffrement.js`, `outils/verrou.js`, `outils/verrou.css` | chiffrement des données et écran de code ; les trois derniers sont copiés dans chaque carte protégée |
-| `todo/outil/`, `ventes/outil/`, `kanban/outil/` | générateurs Python des données chiffrées de ces cartes |
+| `outils/coffre.py` | lecture seule de Vaultwarden au moment du relevé (générateurs Sentry et Matomo) ; n'écrit ni n'affiche aucun secret |
+| `todo/outil/`, `ventes/outil/`, `kanban/outil/`, `sentry/outil/`, `matomo/outil/` | générateurs Python des données chiffrées de ces cartes |
 | `creations.json` | manifeste machine des créations (généré) |
 | `index.html` | page d'accueil GitHub Pages (générée) |
 | `qr/` | pages et images QR (générées) |
@@ -45,9 +46,10 @@ python3 outils/qr_carte.py <id>
 
 - `creations.json`, `index.html` (racine), `qr/index.html` et les fichiers de
   `qr/` sont générés par `outils/` : ne pas les éditer à la main.
-- `data.json` de `todo/`, `ventes/`, `kanban/` et `ventes/etat.md.enc` sont des
-  enveloppes chiffrées écrites par les générateurs : ne pas les modifier ni y
-  mettre de contenu en clair. Le code de déverrouillage n'entre jamais dans le
+- `data.json` de `todo/`, `ventes/`, `kanban/`, `sentry/`, `matomo/` et les
+ `etat.md.enc` de `ventes/`, `sentry/`, `matomo/` sont des enveloppes chiffrées
+ écrites par les générateurs : ne pas les modifier ni y mettre de contenu en
+ clair. Le code de déverrouillage n'entre jamais dans le
   dépôt.
 - `chiffrement.js`, `verrou.js`, `verrou.css` existent en copies (`outils/`,
   `_template/`, cartes protégées) : un changement se reporte partout.

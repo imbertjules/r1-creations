@@ -1,13 +1,28 @@
 # Historique — Ventes
 
-## Générateur — 2026-12-18 (carte inchangée, 1.3.0)
+## Générateur — 2026-12-18 (carte inchangée, 1.4.0)
 
 - itch.io devient le troisième canal de vente, à côté de Garmin et KiezelPay. Le relevé lit
   les jeux du compte par l'API itch.io (clé dans `/opt/data/secrets/itch.json` sur le fix,
   jamais dans le dépôt). L'API ne date pas les achats : chaque nouvel achat est daté du jour
   où le relevé le voit, et l'état des achats déjà vus est gardé dans
   `/opt/data/ventes/itch/achats.json`. Les gains en USD sont convertis au taux BCE du relevé
-  KiezelPay ; sans ce taux, ou sans clé, itch.io est noté « non lu ».
+  KiezelPay ; sans ce taux, ou sans clé, itch.io est noté « non lu ». Les ventes itch.io
+  entrent aussi dans la série journalière de la page courbe.
+
+## 1.4.0 — 2026-12-18
+
+- Quatrième page **courbe** : une barre par jour (hauteur = net encaissé ce jour-là, Garmin et
+  KiezelPay réunis) sur la période annoncée, à partir de la série journalière `serie` ajoutée
+  au générateur (`ventes/outil/r1_ventes_rapport.py`) : un point par jour du début à la fin,
+  zéro les jours sans vente.
+- Zoom par période : puces **7 j**, **14 j**, **tout** en haut de la page ; le bouton latéral
+  fait tourner la fenêtre. Appui sur le graphique pour choisir le jour le plus proche ; la
+  barre choisie passe en blanc et le pied de la courbe écrit la date, le nombre de ventes et
+  le net du jour. La molette avance ou recule d'un jour, puis passe à la page voisine aux bords.
+- Relevé sans série : la page courbe écrit « série à venir » sans casser les trois autres pages.
+- Essai rejouable étendu : page courbe, fenêtres 7/14/tout, appui sur le graphique, molette,
+  bouton latéral (24 contrôles).
 
 ## 1.3.0 — 2026-12-18
 
