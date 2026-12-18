@@ -1,5 +1,15 @@
 # Historique — Album
 
+## 1.2.0 — 2026-12-18
+
+- La position affichée est gardée quand la réponse du réseau arrive après l'affichage du cache :
+  la même image reste à l'écran, sans revenir au début. Si l'image n'existe plus dans la nouvelle
+  liste, on reste sur le même rang (l'image voisine), ou sur la dernière si la liste est plus
+  courte ; si elle a changé de place, on la suit à son nouveau rang.
+- Le cache relit la version de `data.json` qu'il avait gardée (et non le numéro de format du
+  cache) : la même image garde la même adresse, donc elle n'est pas rechargée pour rien.
+- Essai rejouable : `node album/essais/position.mjs`.
+
 ## 1.1.0 — 2026-12-16
 
 - Case à cocher dans l'entête : elle marque l'image affichée. Appui sur la case, bouton latéral
