@@ -480,15 +480,18 @@ def publier(sortie: Path, quand: str) -> None:
     Sur `main`, c'est le flux de service : mise à jour puis attente de GitHub Pages.
     Sur une branche de travail, un simple envoi en avance rapide, sans attente.
     """
+    r = subprocess.run(["git", "-C", str(sortie), "rev-parse", "--show-toplevel"],
+                       capture_output=True, text=True, timeout=120)
+    if r.returncode != 0 or not r.stdout.strip():
+        raise Echec(f"{sortie} n'est pas dans un dépôt Git : rien n'a été poussé")
+    racine = Path(r.stdout.strip())
+
     def git(*a: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", "-C", str(sortie), *a], capture_output=True, text=True, timeout=120)
+        return subprocess.run(["git", "-C", str(racine), *a], capture_output=True, text=True, timeout=120)
 
     def detail(r: subprocess.CompletedProcess) -> str:
         return " ".join((r.stderr or r.stdout or "").split())[:240]
 
-    r = git("rev-parse", "--show-toplevel")
-    if r.returncode != 0 or not r.stdout.strip():
-        raise Echec(f"{sortie} n'est pas dans un dépôt Git : rien n'a été poussé")
     branche = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if not branche or branche == "HEAD":
         raise Echec("aucune branche extraite : rien n'a été poussé")
