@@ -12,6 +12,8 @@ son dossier ; ne les lire que si la tâche le demande.
 | `spotify/`, `ptt/`, `todo/`, `ventes/`, `album/`, `kanban/` | une création par dossier : `index.html`, `app.js`, `style.css`, `creation.json`, `VERSION`, `README.md`, `CHANGELOG.md` |
 | `_template/` | modèle de départ d'une nouvelle création (protégé par code par défaut) |
 | `outils/nouvelle_creation.py` | copie `_template/` vers un nouveau dossier et met les listes à jour |
+| `outils/verifier.py` | contrôle copies identiques, versions, syntaxe des `app.js` et aller-retour chiffré |
+| `.github/workflows/verifier.yml` | lance `outils/verifier.py` sur chaque PR |
 | `outils/maj_liste.py` | régénère `creations.json`, `index.html` et `qr/index.html` |
 | `outils/qr_carte.py` | produit le QR d'une carte dans `qr/` |
 | `outils/chiffrement.py`, `outils/chiffrement.js`, `outils/verrou.js`, `outils/verrou.css` | chiffrement des données et écran de code ; les trois derniers sont copiés dans chaque carte protégée |
@@ -22,10 +24,15 @@ son dossier ; ne les lire que si la tâche le demande.
 
 ## Vérifier un changement
 
-Aucun test automatisé, aucun build, aucune CI dans le dépôt. Le README décrit
-un essai manuel en Chrome headless, viewport 240 × 282 (écran de code, hors
-ligne, molette et bouton latéral) et le décodage des QR après génération. Sans
-cet essai, dire que le changement n'a pas été vérifié.
+`python3 outils/verifier.py` contrôle les copies des scripts protégés (sha256
+identique), la cohérence des versions (`creation.json`, `VERSION`, `data-version`,
+`VERSION` dans `app.js`), `node --check` de chaque `app.js` et un aller-retour
+chiffré Python → node avec un code d'essai (`R1_CODE_CARTES`, jamais le vrai).
+La GitHub Action `.github/workflows/verifier.yml` le lance sur chaque PR.
+
+Le README décrit un essai manuel en Chrome headless, viewport 240 × 282 (écran
+de code, hors ligne, molette et bouton latéral) et le décodage des QR après
+génération. Sans cet essai, dire que le changement n'a pas été vérifié.
 
 Après une modification de `creation.json` ou de version :
 
