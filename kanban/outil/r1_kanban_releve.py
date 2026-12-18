@@ -400,10 +400,22 @@ def collecter() -> dict:
         exclues["done"] += int(c.get("done", 0))
         exclues["archivees"] += int(c.get("archived", 0))
         if not any(int(c.get(s, 0)) > 0 for s in STATUTS_OUVERTS):
+            boards_ouverts.append({
+                "slug": b["slug"],
+                "nom": b["nom"],
+                "ouverts": 0,
+                "comptes": {},
+            })
             continue
         taches = liste_board(b["slug"])
         ouvertes = [t for t in taches if t.get("status") in STATUTS_OUVERTS]
         if not ouvertes:
+            boards_ouverts.append({
+                "slug": b["slug"],
+                "nom": b["nom"],
+                "ouverts": 0,
+                "comptes": {},
+            })
             continue
         comptes: dict[str, int] = {}
         for t in ouvertes:
@@ -419,8 +431,6 @@ def collecter() -> dict:
             "comptes": {s: comptes[s] for s in STATUTS_OUVERTS if s in comptes},
         })
 
-    if not taches_ouvertes:
-        raise Echec("aucune carte ouverte lue sur les tableaux Hermes")
     boards_ouverts.sort(key=lambda x: (-x["ouverts"], x["slug"]))
 
     shows: dict[str, dict] = {}

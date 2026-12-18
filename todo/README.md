@@ -1,6 +1,6 @@
 # En cours (todo) — création r1
 
-- **Version :** 1.4.0
+- **Version :** 1.5.0
 - **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/todo/
 - **Source :** `todo/index.html`, `todo/style.css`, `todo/app.js`, `todo/chiffrement.js`, `todo/verrou.js`, `todo/verrou.css`, `todo/data.json`, `todo/outil/r1_todo_rapport.py`, `todo/creation.json`, `todo/VERSION`
