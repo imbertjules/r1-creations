@@ -11,6 +11,7 @@
 // app.js, style.css, file_envoi.js et index.html sont les vrais fichiers, chargés dans
 // Chrome headless au viewport 240 × 282 px (aucune dépendance npm).
 
+import { createHmac } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -47,6 +48,13 @@ function isoLocal(d) {
     signe + deux(Math.floor(abs / 60)) + ':' + deux(abs % 60);
 }
 const ts = Math.floor(Date.now() / 1000);
+// Clé d'essai (32 octets), jamais la vraie clé du fix.
+const CLÉ_ESSAI = Buffer.from('0123456789abcdef0123456789abcdef');
+const CLÉ_ESSAI_B64 = CLÉ_ESSAI.toString('base64');
+function attendantSignature(corps, cle = CLÉ_ESSAI) {
+  const chaine = [corps.v, corps.b, corps.t, corps.ts, corps.i || 0].join('|');
+  return createHmac('sha256', cle).update(chaine, 'utf8').digest('base64');
+}
 const RELEVE = {
   v: 1,
   genere: isoLocal(new Date(ts * 1000)),
@@ -55,7 +63,7 @@ const RELEVE = {
   comptes: { blocked: 2 },
   boards: [{ slug: 'usine', nom: 'Usine', ouverts: 2 }, { slug: 'fix', nom: 'Fix', ouverts: 0 }],
   exclues: { terminees: 0, archivees: 0 },
-  relais: { v: 2, topic: 'sujet-essai-appui-long' },
+  relais: { v: 4, topic: 'sujet-essai-appui-long', cle: CLÉ_ESSAI_B64 },
   cartes: [
     {
       id: 't_essai_simple', board: 'usine', board_nom: 'Usine', statut: 'blocked',
@@ -361,7 +369,10 @@ try {
   e = await etat();
   verifie(e.vue === 'liste' && e.reponse && e.reponse.texte === 'Oui', 'appui court sur une option : réponse « Oui » retenue');
   const p1 = await dernierPost();
-  verifie((await posts()) === 1 && p1 && p1.corps.includes('"c":"Oui"'), 'appui court sur une option : un POST part avec « Oui »');
+  const c1 = p1 ? JSON.parse(p1.corps) : null;
+  verifie((await posts()) === 1 && c1 && c1.v === 4 && c1.g === 'reponse' && c1.i === 1 &&
+          typeof c1.s === 'string' && c1.s === attendantSignature(c1) && c1.c === undefined,
+          'appui court sur une option : un POST v4 signé part avec le numéro i, sans texte');
 
   // --- 5b. appui court sur la case (carte simple) : coche + POST --------------
   await evaluer("window.dispatchEvent(new Event('scrollUp'))");
@@ -373,6 +384,10 @@ try {
   e = await etat();
   verifie(e.coche === true && e.coches === 1, 'appui court sur la case : coche posée');
   verifie((await posts()) === 2, 'appui court sur la case : un POST de coche part');
+  const p2 = await dernierPost();
+  const c2 = p2 ? JSON.parse(p2.corps) : null;
+  verifie(c2 && c2.v === 4 && c2.g === 'coche' && c2.s === attendantSignature(c2),
+          'la coche part en v4 avec une signature HMAC-SHA256 valide');
 
   // --- 1b. appui long sur la case déjà cochée : elle reste cochée -------------
   await appuiLong('#case');

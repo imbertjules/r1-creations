@@ -74,9 +74,11 @@ const essai = async (titre, corps) => {
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CORPS_REPONSE = JSON.stringify({
-  v: 2, b: 'usine', t: 't_abc123', ts: 1, c: 'Oui, on découpe', i: 1
+  v: 4, g: 'reponse', b: 'usine', t: 't_abc123', ts: 1, i: 1, s: 'c2lnbmF0dXJl'
 });
-const CORPS_COCHE = JSON.stringify({ v: 1, b: 'usine', t: 't_abc123', ts: 1 });
+const CORPS_COCHE = JSON.stringify({
+  v: 4, g: 'coche', b: 'usine', t: 't_abc123', ts: 1, i: 0, s: 'c2lnbmF0dXJl'
+});
 
 function entreeReponse() {
   return { cle: CLE, genre: 'reponse', b: 'usine', t: 't_abc123', corps: CORPS_REPONSE };
@@ -106,7 +108,7 @@ await essai("envoi coupé : la carte affiche « en attente d'envoi » et l'entr�
   assert.equal(file.entrees().length, 1, 'une entrée dans la file');
   assert.deepEqual(journal.map((j) => j.resultat), ['attente', 'echec']);
   assert.equal(file.dernierEnvoi().ok, false);
-  assert.equal(file.dernierEnvoi().texte, 'Oui, on découpe');
+  assert.equal(file.dernierEnvoi().texte, '', 'v4 : le texte ne part plus, seul le numéro i');
   // la file est écrite en stockage local
   assert.equal(JSON.parse(st.lire()).length, 1);
   assert.equal(JSON.parse(st.lire())[0].cle, CLE);
@@ -151,7 +153,7 @@ await essai('envoi rétabli : un seul POST part et la carte affiche « réponse 
   assert.equal(JSON.parse(st.lire()).length, 0, 'la file vidée est réécrite vide');
   assert.equal(apres.file.dernierEnvoi().ok, true);
   assert.equal(apres.file.dernierEnvoi().choix, 1);
-  assert.equal(apres.file.dernierEnvoi().texte, 'Oui, on découpe');
+  assert.equal(apres.file.dernierEnvoi().texte, '');
 
   // un second déclenchement (online puis visibilitychange) ne renvoie rien
   await apres.file.reprendre();
@@ -238,10 +240,11 @@ await essai("un nouveau choix remplace l'entrée en attente (pas de doublon)", a
   await file.ajouter(entreeReponse());
   await file.ajouter({
     cle: CLE, genre: 'reponse', b: 'usine', t: 't_abc123',
-    corps: JSON.stringify({ v: 2, b: 'usine', t: 't_abc123', ts: 2, c: 'Non', i: 2 })
+    corps: JSON.stringify({ v: 4, g: 'reponse', b: 'usine', t: 't_abc123', ts: 2, i: 2, s: 'c2lnbmF0dXJl' })
   });
   assert.equal(file.entrees().length, 1);
-  assert.equal(JSON.parse(file.entrees()[0].corps).c, 'Non');
+  assert.equal(JSON.parse(file.entrees()[0].corps).i, 2);
+  assert.equal(JSON.parse(file.entrees()[0].corps).c, undefined);
   assert.equal(JSON.parse(st.lire()).length, 1);
 });
 

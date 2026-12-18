@@ -372,17 +372,26 @@ def datetime_paris(ts: int) -> str:
     return dt.datetime.fromtimestamp(ts, PARIS).isoformat(timespec="seconds")
 
 
-def sujet_relais() -> str:
-    """Le sujet du relais des coches, ou '' s'il n'est pas configuré.
+def config_relais() -> dict:
+    """Le sujet et la clé de signature du relais, ou des valeurs vides s'ils manquent.
 
-    Le relais (démon `relais_coches.py` sur le fix) écoute ce sujet et applique la
-    coche au kanban. Le nom n'est publié qu'à l'intérieur de l'enveloppe chiffrée.
+    Le relais (démon `relais_coches.py` sur le fix) écoute ce sujet, vérifie la
+    signature HMAC-SHA256 des messages et applique la coche au kanban. Ni le nom du
+    sujet ni la clé ne sont publiés en clair : ils ne vivent que dans l'enveloppe
+    chiffrée, ``"relais": {"v": 4, "topic": …, "cle": …}``.
     """
     try:
         with open(CONFIG_RELAIS, "r", encoding="utf-8") as f:
-            return str(json.load(f).get("topic") or "").strip()
+            conf = json.load(f)
+        if not isinstance(conf, dict):
+            conf = {}
     except (OSError, ValueError):
-        return ""
+        conf = {}
+    return {
+        "v": 4,
+        "topic": str(conf.get("topic") or "").strip(),
+        "cle": str(conf.get("cle") or "").strip(),
+    }
 
 
 def collecter() -> dict:
@@ -498,7 +507,7 @@ def collecter() -> dict:
         "comptes": {s: comptes_total[s] for s in STATUTS_OUVERTS if s in comptes_total},
         "boards": boards_ouverts,
         "exclues": exclues,
-        "relais": {"v": 2, "topic": sujet_relais()},
+        "relais": config_relais(),
         "cartes": cartes,
     }
 

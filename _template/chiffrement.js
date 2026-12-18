@@ -487,6 +487,27 @@
     });
   }
 
+  // HMAC-SHA256 en JavaScript pur (repli quand WebCrypto manque), message de longueur
+  // quelconque. `cle` et `message` : Uint8Array (ou chaîne pour le message).
+  function hmacSha256(cle, message) {
+    var bloc = 64;
+    var k = new Uint8Array(bloc);
+    var brut = (cle instanceof Uint8Array) ? cle : new Uint8Array(cle || []);
+    if (brut.length > bloc) k.set(sha256(brut));
+    else k.set(brut);
+    var msg = (message instanceof Uint8Array) ? message : utf8Encode(String(message));
+    var interne = new Uint8Array(bloc + msg.length);
+    var externe = new Uint8Array(bloc + 32);
+    var i;
+    for (i = 0; i < bloc; i++) {
+      interne[i] = k[i] ^ 0x36;
+      externe[i] = k[i] ^ 0x5c;
+    }
+    interne.set(msg, bloc);
+    externe.set(sha256(interne), bloc);
+    return sha256(externe);
+  }
+
   R1Chiffrement.b64Encode = b64Encode;
   R1Chiffrement.b64Decode = b64Decode;
   R1Chiffrement.utf8Encode = utf8Encode;
@@ -495,6 +516,7 @@
   R1Chiffrement.dechiffrerOctetsAvecCle = dechiffrerOctetsAvecCle;
   R1Chiffrement.dechiffrerOctets = dechiffrerOctets;
   R1Chiffrement.dechiffrer = dechiffrer;
+  R1Chiffrement.hmacSha256 = hmacSha256;
   R1Chiffrement._sha256 = sha256;
   R1Chiffrement._pbkdf2 = pbkdf2Sha256Js;
 
