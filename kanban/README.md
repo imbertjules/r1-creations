@@ -1,9 +1,9 @@
 # Kanban — création r1
 
-- **Version :** 1.4.0
-- **Date :** 2026-12-16
+- **Version :** 1.8.0
+- **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/kanban/
-- **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
+- **Source :** `kanban/index.html`, `kanban/style.css`, `kanban/app.js`, `kanban/file_envoi.js`, `kanban/chiffrement.js`, `kanban/verrou.js`, `kanban/verrou.css`, `kanban/data.json`, `kanban/outil/r1_kanban_rapport.py`, `kanban/outil/relais_coches.py`, `kanban/creation.json`, `kanban/VERSION`
 - **QR :** `qr/kanban.html` (page plein écran) — contenu JSON dans `qr/kanban.json`
 
 ## Ce que fait la carte
@@ -13,10 +13,12 @@ statut, titre, âge de mise à jour, et le motif de blocage ou le prochain pas t
 la carte. Les cartes terminées et archivées sont exclues du parcours et seulement comptées.
 
 Deux filtres en haut : **`tab.`** fait défiler les tableaux et **`statut`** fait défiler les
-statuts présents. Les deux se combinent ; un appui long sur le corps efface les filtres. Un
-appui sur le corps ouvre la **fiche détail** (extrait plus long, source et date, défilement à
-la molette) ; un appui sur `retour` dans le pied, sur le corps, un appui long ou Échap revient
-à la liste.
+statuts présents. Les deux se combinent ; un appui long efface les filtres, même commencé
+sur une pastille ou sur la case. Un appui sur le corps ouvre la **fiche détail** (extrait
+plus long, source et date, défilement à la molette) ; un appui sur `retour` dans le pied,
+sur le corps, un appui long ou Échap revient à la liste. Un appui long ne déclenche jamais
+le clic du bouton visé : la case ne se coche pas, la pastille ne change pas de filtre et
+l'option ne part pas.
 
 Une **case à cocher** dans l'entête (liste et fiche détail) marque la carte affichée comme
 faite : appui sur la case au tactile, ou bouton latéral (la molette choisit la carte), ou
@@ -24,6 +26,25 @@ touche `c` au clavier de bureau. Le titre coché est barré et grisé, la case p
 avec le libellé « fait ». L'état des cases est gardé localement dans `creationStorage` (repli
 `localStorage`) sous la clé `r1.kanban.coches.v1`, encodé en base 64 ; il n'est jamais écrit
 dans `data.json`, ne quitte pas l'appareil et n'est pas publié.
+
+## En attente d'envoi : la file de renvoi
+
+Depuis la version 1.5.0, une coche ou une réponse n'est affichée « envoyée » que lorsque le
+relais a accepté le POST. Avant cela, la carte reste **« en attente d'envoi »** :
+
+- la coche ou l'option retenue est gardée dans une **file de renvoi** en stockage local
+  (`r1.kanban.file.v1`, même encodage base 64 que les autres clés) ; la carte affiche
+  « en attente d'envoi » (et la case « en attente » pour une coche) ;
+- la file est **reprise seule** au retour du réseau (`online`), au retour au premier plan
+  (`visibilitychange`) et au rechargement de la page ;
+- **un seul POST part à la fois**, et chaque envoi a un **délai maximal de 10 s** : au-delà,
+  l'envoi compte comme échoué et l'entrée reste dans la file ;
+- un nouvel essai qui aboutit retire l'entrée et la carte passe « réponse envoyée » (ou
+  « coche envoyée au fix ») ; décocher avant l'envoi retire l'entrée de la file.
+
+Le code de la file est dans `kanban/file_envoi.js` (sans DOM ni `window`) ; l'essai
+rejouable est `kanban/essais/attente_envoi.mjs` (`node kanban/essais/attente_envoi.mjs`,
+`fetch` simulé, sans réseau).
 
 ## Ce que devient une réponse cochée
 
@@ -42,7 +63,12 @@ déblocage. Latence mesurée : quelques secondes (relevé du sujet toutes les 3 
   attente de décision : une coche rejouée ne débloque rien deux fois.
 - Une carte qui n'est pas en attente (à faire, prête, planifiée, en cours) reste
   locale : il n'y a rien à débloquer, le pied de page le dit.
-- Décocher ne retire rien côté fix : un déblocage ne se défait pas.
+- Décocher une coche **déjà partie** envoie une **annulation** au relais (message v3
+  `{"v":3,"b","t","ts"}` sur le même sujet) : le relais écrit un commentaire « annulé sur
+  le r1 le … » (auteur `relais`), sans assigner ni débloquer — un déblocage déjà fait ne
+  se refait pas. Une annulation sans coche préalable (aucun commentaire « coché sur le
+  r1 » / « choisi sur le r1 » sur la carte) est ignorée. Décochée avant l'envoi, la
+  coche sort simplement de la file.
 - Le bouton de Pilotage reste la voie pour **choisir une option** dans une carte de
   décision : la coche dit « fait », elle ne choisit pas entre deux réponses.
 
@@ -77,6 +103,12 @@ kanban ...`, sans jamais modifier une carte. Chaque carte ouverte porte tableau,
 `r1_kanban_rapport.py` lit la source, chiffre avec le code lu dans Vaultwarden et le sel stable
 `kanban/sel.b64`, et publie `kanban/data.json` (enveloppe AES-256-GCM).
 
+Si le contenu est le même que celui du relevé déjà publié (hors `genere` et `genere_ts`), rien
+n'est écrit ni commité : le dépôt ne grossit plus à chaque passage. Passé 6 h sans changement,
+le relevé est republié quand même, pour que la date affichée prouve qu'il tourne (`--battement
+HEURES` pour changer ce délai, `--forcer` pour republier tout de suite). La publication exige
+que la copie de travail soit sur `main` et ne commite que `kanban/data.json`.
+
 ```sh
 sudo -u hermes -i bash -c 'python3 /opt/data/workspace/r1-creations/kanban/outil/r1_kanban_releve.py --publier'
 ```
@@ -96,9 +128,13 @@ Options : `--simuler`, `--source CHEMIN`, `--publier` (relevé) ; `--simuler`, `
 - Appui sur le corps : ouvre la fiche détail / retourne à la liste.
 - Appui sur `retour` (pied de la fiche détail) : retourne à la liste.
 - Appui sur `tab.` ou `statut` : filtre suivant.
-- Appui long : efface les filtres (liste) ou retourne à la liste (détail).
+- Appui long : efface les filtres (liste) ou retourne à la liste (détail) ; le clic du
+  bouton visé (case, pastille, option, `retour`) n'est pas déclenché.
 - Clavier (test bureau) : flèches, Entrée/Espace, Échap, `f`, `g`, `c` (cocher / décocher),
   `R` (recharger), `L`.
+- Rechargement automatique : au retour au premier plan (`visibilitychange`) et toutes les
+  15 minutes, sans toucher au clavier.
+- Plus de 7 h sans relevé : le pied passe en orange et affiche « relevé il y a N h ».
 
 ## Forme
 

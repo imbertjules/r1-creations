@@ -1,0 +1,30 @@
+name: Vérifier le dépôt
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer la dépendance de chiffrement
+        run: python3 -m pip install --quiet cryptography
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Vérifier le dépôt
+        run: python3 outils/verifier.py
+        env:
+          R1_CODE_CARTES: code-d-essai-ci

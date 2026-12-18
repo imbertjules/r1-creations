@@ -168,6 +168,10 @@ installé, et met à jour `qr/index.html`. Options : `--afficher`, `--sans-affic
 
 ## Test local
 
+`python3 outils/verifier.py` (aussi lancé par `.github/workflows/verifier.yml` sur chaque PR)
+contrôle les copies identiques, les versions, `node --check` des `app.js` et l'aller-retour
+chiffré Python → node avec un code d'essai.
+
 Chrome headless sur le fix, viewport 240 × 282 : écran de code, mauvais code, bon code, clé
 mémorisée, hors ligne sur l'enveloppe chiffrée, repli JavaScript pur sans WebCrypto, navigation
 molette/bouton latéral, QR vérifiés par décodage (`zxingcpp`) après génération.

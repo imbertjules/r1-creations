@@ -755,26 +755,44 @@ def signature_sujet(sujet: dict) -> str:
     return base + "||manque:" + _norm_sig(sujet.get("manque") or "")
 
 
+def _defaut_sujet(s: dict, vus: set[str]) -> str | None:
+    ident = s.get("id") or "?"
+    for cle in ("titre", "manque", "geste"):
+        v = (s.get(cle) or "").strip()
+        if not v:
+            return f"sujet {ident} sans {cle}"
+        if "…" in v or "..." in v:
+            return f"sujet {ident} : {cle} tronqué"
+        if "BLOCKED" in v.upper():
+            return f"sujet {ident} : préfixe brut dans {cle}"
+    geste = s.get("geste") or ""
+    if re.match(r"^réponds sur la carte\b", geste) or re.search(r"\b[a-z]+/t_[0-9a-f]{6,}\b", geste):
+        return f"sujet {ident} : geste sans décision ({geste[:70]})"
+    if ident in vus:
+        return f"doublon d'id {ident}"
+    return None
+
+
 def verifier_sujets(data: dict) -> None:
     if not data.get("sujets"):
         raise Echec("relevé sans sujet")
     vus: set[str] = set()
+    gardes: list[dict] = []
+    ecartes: list[str] = []
     for s in data["sujets"]:
-        ident = s.get("id") or "?"
-        for cle in ("titre", "manque", "geste"):
-            v = (s.get(cle) or "").strip()
-            if not v:
-                raise Echec(f"sujet {ident} sans {cle}")
-            if "…" in v or "..." in v:
-                raise Echec(f"sujet {ident} : {cle} tronqué")
-            if "BLOCKED" in v.upper():
-                raise Echec(f"sujet {ident} : préfixe brut dans {cle}")
-        geste = s.get("geste") or ""
-        if re.match(r"^réponds sur la carte\b", geste) or re.search(r"\b[a-z]+/t_[0-9a-f]{6,}\b", geste):
-            raise Echec(f"sujet {ident} : geste sans décision ({geste[:70]})")
-        if ident in vus:
-            raise Echec(f"doublon d'id {ident}")
-        vus.add(ident)
+        defaut = _defaut_sujet(s, vus)
+        if defaut is None:
+            vus.add(s.get("id") or "?")
+            gardes.append(s)
+        else:
+            ecartes.append(defaut)
+            print(f"sujet écarté : {defaut}", file=sys.stderr)
+    if not gardes:
+        raise Echec("aucun sujet valable (" + " ; ".join(ecartes) + ")")
+    for n, s in enumerate(gardes, start=1):
+        s["n"] = n
+    data["sujets"] = gardes
+    data["total"] = len(gardes)
 
 
 def construire_manque(tache: dict, show: dict, gh_appgallery: str) -> str:

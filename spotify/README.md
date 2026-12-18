@@ -1,7 +1,7 @@
 # Spotify — création r1
 
-- **Version :** 1.0.0
-- **Date :** 2026-12-15
+- **Version :** 1.1.0
+- **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/spotify/
 - **Source :** `spotify/index.html`, `spotify/style.css`, `spotify/app.js`, `spotify/creation.json`, `spotify/VERSION`
 - **QR :** `qr/spotify.html` (page plein écran) — contenu JSON dans `qr/spotify.json`
@@ -16,10 +16,17 @@ affiche ce qui s est réellement passé : envoyée, acceptée, refusée, sans r�
 
 ## Commandes
 
-- Molette haut / bas : titre précédent / suivant.
-- Bouton latéral ou bouton central : lecture / pause.
+- Molette haut / bas : titre précédent / suivant. Une commande à la fois : les crans
+  suivants attendent la réponse du précédent (ou 12 s sans réponse).
+- Bouton latéral ou bouton central : lecture / pause. En pause, le titre et l artiste
+  restent affichés.
 - Bouton ↻ en haut à droite : demander l état courant.
 - Clavier (test bureau) : flèches, et clic sur les boutons.
+
+## Essai
+
+`node spotify/essais/molette.mjs` rejoue l essai à blanc (canal assistant simulé) : dix crans
+de molette rapides, titre gardé en pause et `node --check spotify/app.js`.
 
 ## Pas de case à cocher
 
