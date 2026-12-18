@@ -9,13 +9,19 @@ Hermes :
     commentaire signé « Réponse Jules : … » (reponse_signee v2, par
     decisions_ouvertes.repondre), puis assignation de l'exécutant, puis déblocage.
 
-Deux messages sur le même sujet :
+Trois messages sur le même sujet :
 
     {"v":1,"b":"default","t":"t_…","ts":…}                    → « fait — coché sur le r1 »
     {"v":2,"b":"default","t":"t_…","ts":…,"c":"…","i":2}      → « <option> — choisi sur le r1 »
+    {"v":3,"b":"default","t":"t_…","ts":…}                    → « annulé sur le r1 »
 
 Dans le second cas, `c` est le texte de l'option telle qu'elle est écrite dans la carte
 (ligne « Choix : ») ; la page l'affiche, Jules la retient, le commentaire la reprend.
+
+Le troisième message est l'annulation d'une coche décochée sur le r1 : le relais écrit
+un simple commentaire « annulé sur le r1 le … » (auteur `relais`), **sans** assigner ni
+débloquer — un déblocage déjà fait ne se refait pas. Une annulation sans coche préalable
+(aucun commentaire « coché sur le r1 » / « choisi sur le r1 » sur la carte) est ignorée.
 
 Le nom du sujet n'existe qu'à deux endroits : ce fichier de configuration
 (/opt/data/secrets/relais-coches.json, 0600 hermes) et l'intérieur de
@@ -78,6 +84,8 @@ TASK_RE = re.compile(r"t_[A-Za-z0-9]{4,}")
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 #: Longueur maximale du texte d'option retenu (avant « — choisi sur le r1 le … »).
 OPTION_MAX_LEN = 200
+#: Versions du message court : 1 coche, 2 réponse à choix, 3 annulation de coche.
+VERSIONS = (1, 2, 3)
 
 
 # ------------------------------------------------------------------ outils
@@ -187,12 +195,16 @@ def relever(sujet: str, depuis: str, attente: float = 25.0) -> list[dict]:
 
 
 def lire_coche(message: dict):
-    """(tableau, carte, horodatage, texte de l'option) d'un message, ou None si illisible.
+    """(tableau, carte, horodatage, texte de l'option, genre) d'un message, ou None.
 
-    Deux formes sur le même sujet :
+    Trois formes sur le même sujet :
     - coche d'une carte simple : ``{"v":1,"b","t","ts"}`` — la réponse est « fait » ;
     - réponse à une carte à choix : ``{"v":2,"b","t","ts","c":"texte de l'option","i":n}``
-      — ``c`` est le texte de l'option telle qu'elle est écrite dans la carte.
+      — ``c`` est le texte de l'option telle qu'elle est écrite dans la carte ;
+    - annulation d'une coche : ``{"v":3,"b","t","ts"}`` — commentaire « annulé sur le r1 ».
+
+    ``genre`` vaut « coche », « reponse » ou « annulation ». Une version inconnue est
+    écartée : un relais ancien ne doit jamais lire un message neuf comme une coche.
     """
     try:
         corps = json.loads(message.get("message") or "")
@@ -206,16 +218,82 @@ def lire_coche(message: dict):
         quand = int(corps.get("ts") or 0)
     except (TypeError, ValueError):
         return None
+    try:
+        version = int(corps.get("v") or 1)
+    except (TypeError, ValueError):
+        return None
+    if version not in VERSIONS:
+        return None
     choix = " ".join(str(corps.get("c") or "").split())
     if not BOARD_RE.fullmatch(board) or not TASK_RE.fullmatch(task):
         return None
     if not quand:
         return None
-    return board, task, quand, choix
+    if version == 3:
+        return board, task, quand, "", "annulation"
+    if version == 2 and choix:
+        return board, task, quand, choix, "reponse"
+    return board, task, quand, "", "coche"
 
 
-def appliquer(module, board: str, task: str, quand: int, choix: str, simuler: bool):
-    """Écrit la réponse de Jules et débloque la carte (jamais deux fois)."""
+#: Marques laissées par le relais sur une carte qu'il a débloquée sur coche / réponse.
+MARQUES_COCHE = ("coché sur le r1", "choisi sur le r1")
+
+
+def commentaires_de(module, board: str, task: str) -> list[dict]:
+    """Les commentaires d'une carte, lus en lecture seule par le module d'écriture."""
+    for nom in ("_commentaires", "commentaires"):
+        fonction = getattr(module, nom, None)
+        if callable(fonction):
+            try:
+                return list(fonction(board, task) or [])
+            except Exception:
+                return []
+    return []
+
+
+def coche_prealable(module, board: str, task: str) -> bool:
+    """Vrai si le relais a déjà appliqué une coche ou une réponse sur cette carte.
+
+    C'est le seul cas où une annulation a quelque chose à dire : sans coche préalable,
+    elle est ignorée (rien n'a été débloqué, rien à annuler).
+    """
+    for commentaire in commentaires_de(module, board, task):
+        if isinstance(commentaire, dict):
+            texte = " ".join(str(commentaire.get("body") or commentaire.get("texte") or "").split())
+        else:
+            texte = str(commentaire or "")
+        if any(marque in texte for marque in MARQUES_COCHE):
+            return True
+    return False
+
+
+def annuler(module, board: str, task: str, quand: int, simuler: bool):
+    """Écrit le commentaire « annulé sur le r1 » — jamais d'assignation ni de déblocage."""
+    moment = dt.datetime.fromtimestamp(quand, PARIS).strftime("%d/%m/%Y à %H:%M")
+    texte = "annulé sur le r1 le %s" % moment
+    if not coche_prealable(module, board, task):
+        return False, "annulation ignorée : pas de coche préalable"
+    if simuler:
+        return True, "simulation : commentaire « %s » sur %s/%s (rien écrit, aucun déblocage)" % (
+            texte, board, task)
+    cli = getattr(module, "_cli_kanban", None)
+    if not callable(cli):
+        return False, "annulation non écrite : commentaire indisponible"
+    code, detail = cli(board, ["comment", task, texte, "--author", "relais"])
+    if code != 0:
+        return False, "commentaire d'annulation refusé : " + (detail or "code %s" % code)
+    return True, "commentaire écrit (« %s »), aucun déblocage" % texte
+
+
+def appliquer(module, board: str, task: str, quand: int, choix: str, simuler: bool,
+              genre: str = "coche"):
+    """Écrit la réponse de Jules et débloque la carte (jamais deux fois).
+
+    Pour un message d'annulation (v3), écrit seulement le commentaire « annulé sur le r1 ».
+    """
+    if genre == "annulation":
+        return annuler(module, board, task, quand, simuler)
     moment = dt.datetime.fromtimestamp(quand, PARIS).strftime("%d/%m/%Y à %H:%M")
     if choix:
         texte = "%s — choisi sur le r1 le %s" % (choix, moment)
@@ -239,7 +317,7 @@ def traiter(message: dict, module, etat: dict, simuler: bool) -> None:
         etat["traites"].append(mid)
         journaliser("message %s ignoré : pas une coche lisible" % mid)
         return
-    board, task, quand, choix = coche
+    board, task, quand, choix, genre = coche
     if choix and (len(choix) > OPTION_MAX_LEN or CONTROL_RE.search(choix)):
         etat["traites"].append(mid)
         journaliser("message %s refusé : option illisible (%d caractères)"
@@ -256,13 +334,18 @@ def traiter(message: dict, module, etat: dict, simuler: bool) -> None:
         journaliser("message %s refusé : plus de %d coches par minute" % (mid, MAX_PAR_MINUTE))
         return
     try:
-        ok, detail = appliquer(module, board, task, quand, choix, simuler)
+        ok, detail = appliquer(module, board, task, quand, choix, simuler, genre)
     except Exception as exc:  # panne imprévue : on la dit, on ne rejoue pas
         ok, detail = False, "exception %s : %s" % (type(exc).__name__, str(exc)[:200])
     etat["traites"].append(mid)
     etat["journal"].append({"quand": time.time(), "board": board, "task": task,
-                            "ok": bool(ok), "detail": str(detail)[:300]})
-    journaliser("%s %s/%s — %s" % ("OK" if ok else "ECHEC", board, task, detail))
+                            "genre": genre, "ok": bool(ok), "detail": str(detail)[:300]})
+    if ok:
+        journaliser("OK %s/%s — %s" % (board, task, detail))
+    elif str(detail).startswith("annulation ignorée"):
+        journaliser("IGNORE %s/%s — %s" % (board, task, detail))
+    else:
+        journaliser("ECHEC %s/%s — %s" % (board, task, detail))
 
 
 def depuis_etat(etat: dict) -> str:

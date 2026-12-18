@@ -14,7 +14,7 @@ dossier, ses métadonnées `creation.json`, sa version et son QR.
 | Création | Adresse | Version | Date |
 |---|---|---|---|
 | Spotify (`spotify/`) | https://imbertjules.github.io/r1-creations/spotify/ | 1.0.0 | 2026-12-15 |
-| Appel (`ptt/`) | https://imbertjules.github.io/r1-creations/ptt/ | 1.0.0 | 2026-12-15 |
+| Appel (`ptt/`) | https://imbertjules.github.io/r1-creations/ptt/ | 1.1.0 | 2026-12-18 |
 | En cours (`todo/`) | https://imbertjules.github.io/r1-creations/todo/ | 1.2.0 | 2026-12-16 |
 | Ventes (`ventes/`) | https://imbertjules.github.io/r1-creations/ventes/ | 1.2.0 | 2026-12-16 |
 | Album (`album/`) | https://imbertjules.github.io/r1-creations/album/ | 1.1.0 | 2026-12-16 |
@@ -105,8 +105,10 @@ carte n'a pas de liste à marquer.
 
 Un appui sur le bouton latéral ouvre une session d'écoute continue ; un second appui la ferme.
 La transcription part par `PluginMessageHandler` ; la réponse est affichée et lue par le
-haut-parleur du r1. Fin de session : second appui ou 90 s sans parole. Pas de case à cocher : la
-carte n'a pas de liste, le bouton latéral ouvre et ferme la session.
+haut-parleur du r1. Fin de session : second appui ou 90 s sans parole ; la reprise d'écoute
+après une réponse repart de zéro pour la veille. Une réponse longue se fait défiler à la
+molette. Pas de case à cocher : la carte n'a pas de liste, le bouton latéral ouvre et ferme
+la session.
 
 ### album/ — Album
 
@@ -165,6 +167,10 @@ installé, et met à jour `qr/index.html`. Options : `--afficher`, `--sans-affic
 5. Tager la version : `git tag -a <id>-v<version> -m "<id> <version>" && git push origin <id>-v<version>`.
 
 ## Test local
+
+`python3 outils/verifier.py` (aussi lancé par `.github/workflows/verifier.yml` sur chaque PR)
+contrôle les copies identiques, les versions, `node --check` des `app.js` et l'aller-retour
+chiffré Python → node avec un code d'essai.
 
 Chrome headless sur le fix, viewport 240 × 282 : écran de code, mauvais code, bon code, clé
 mémorisée, hors ligne sur l'enveloppe chiffrée, repli JavaScript pur sans WebCrypto, navigation

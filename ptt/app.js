@@ -5,6 +5,8 @@
   // La session reste ouverte et se relance toute seule apres chaque reponse.
   // Second appui = fin de session.
 
+  var VERSION = '1.1.0';
+
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   var CFG = {
@@ -33,6 +35,7 @@
   var recGen = 0;
   var srBlocked = false;
   var stream = null;
+  var micGen = 0;
   var audioCtx = null;
   var analyser = null;
   var meterRaf = 0;
@@ -73,7 +76,14 @@
 
   function openMic() {
     if (stream || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    // Jeton : si la session se ferme avant la reponse de getUserMedia, le flux
+    // arrive trop tard et doit etre referme tout de suite.
+    var mine = ++micGen;
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+      if (mine !== micGen || !S.session) {
+        s.getTracks().forEach(function (t) { t.stop(); });
+        return;
+      }
       stream = s;
       try {
         var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -85,6 +95,7 @@
         meter();
       } catch (e) { /* niveau indisponible */ }
     }).catch(function () {
+      if (mine !== micGen || !S.session) return;
       if (S.mode === 'listening') say('Micro refusé — clavier');
       showManual(true);
     });
@@ -109,6 +120,7 @@
   }
 
   function closeMic() {
+    micGen++;
     cancelAnimationFrame(meterRaf);
     meterRaf = 0;
     if (el.dial) el.dial.style.setProperty('--lvl', '1');
@@ -363,6 +375,9 @@
         clock();
         return;
       }
+      // La reprise d'ecoute repart de zero : le temps de la reponse ne compte
+      // pas comme un silence et ne doit pas fermer la session.
+      S.lastSpeechAt = Date.now();
       setState('listening');
       say(SR ? "J'écoute — parle quand tu veux" : "J'écoute");
       if (!startRec() && SR) { say('Voix indisponible — clavier'); showManual(true); }
@@ -417,6 +432,7 @@
   window.__appel = {
     dump: function () {
       return {
+        version: VERSION,
         mode: S.mode, session: S.session, sending: S.sending,
         status: el.status ? el.status.textContent : null,
         question: el.question ? el.question.textContent : null,
