@@ -2,8 +2,8 @@
   'use strict';
 
   // Modele de creation r1 — 240 x 282, protegee par code par defaut.
-  // Regles de forme des textes affiches ou lus : pas de apostrophe, pas de forme elidee
-  // (l ecran, d un, qu il...) ; accents permis a l affichage.
+  // Regles de forme des textes affiches ou lus : francais normal, avec accents et
+  // apostrophes (l'ecran, d'un, qu'il...).
   // Evenements r1 : scrollUp, scrollDown, sideClick, longPressStart, longPressEnd.
   // Le clavier reprend les memes gestes pour essayer dans un navigateur de bureau.
   //

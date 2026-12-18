@@ -60,15 +60,6 @@ def valider_payload(p: dict) -> list[str]:
     return e
 
 
-def avertir_forme(p: dict) -> None:
-    for k in ("title", "description"):
-        t = p.get(k, "")
-        if "'" in t or "’" in t:
-            print(f"avertissement : apostrophe dans {k} (regle r1 : pas de apostrophe)", file=sys.stderr)
-        if re.search(r"\b(?:l|d|qu|n|s|c|j|t|m|jusqu|lorsqu|puisqu)'", t, re.I):
-            print(f"avertissement : forme elidee dans {k} (regle r1 : pas de forme elidee)", file=sys.stderr)
-
-
 def resolve_creation(arg: str, racine: Path, overrides: dict) -> dict:
     dossier = None
     p = Path(arg)
@@ -324,7 +315,6 @@ def main() -> int:
     e = valider_payload(payload_obj)
     if e:
         raise SystemExit("QR refuse : " + " ; ".join(e))
-    avertir_forme(payload_obj)
     payload = json.dumps(payload_obj, ensure_ascii=False, separators=(",", ":"))
 
     cid = meta["id"]
