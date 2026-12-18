@@ -88,7 +88,15 @@ ENTETE_RETOURS = "App ID,Title,Number of Returns"
 SOURCES_DECLAREES = [
     {"id": "garmin", "nom": "Garmin", "motif": "Connect IQ"},
     {"id": "kiezelpay", "nom": "KiezelPay", "motif": "Pebble"},
+    {"id": "itch", "nom": "itch.io", "motif": "Playdate"},
 ]
+
+#: itch.io : clé d API dans un fichier secret du fix, état des achats déjà vus à côté
+#: des relevés. L API ne date pas les achats (il faudrait l adresse de l acheteur) :
+#: chaque nouvel achat compté sur un jeu est daté du jour où le relevé le voit.
+ITCH_CLE = Path(os.environ.get("ITCH_CLE") or "/opt/data/secrets/itch.json")
+DEFAUT_ITCH = Path("/opt/data/ventes/itch")
+ITCH_API = os.environ.get("ITCH_API", "https://itch.io/api/1/key").rstrip("/")
 
 
 class Echec(Exception):
@@ -342,13 +350,78 @@ def lire_kiezelpay(dossier: Path):
         return None
 
 
+def _itch_jeux(cle: str) -> list:
+    """Les jeux du compte itch.io : id, titre, nombre d achats, gains en centimes USD."""
+    import urllib.request
+    q = urllib.request.Request(ITCH_API + "/my-games",
+                               headers={"Authorization": "Bearer " + cle,
+                                        "User-Agent": "releve-ventes-r1"})
+    with urllib.request.urlopen(q, timeout=30) as r:
+        doc = json.loads(r.read().decode("utf-8"))
+    if not isinstance(doc, dict) or doc.get("errors"):
+        raise ValueError("réponse itch.io refusée")
+    jeux = []
+    for g in doc.get("games") or []:
+        cents = sum(int(e.get("amount") or 0) for e in (g.get("earnings") or [])
+                    if (e.get("currency") or "USD") == "USD")
+        jeux.append({"id": str(g["id"]), "titre": str(g.get("title") or g["id"]),
+                     "achats": int(g.get("purchases_count") or 0), "cents": cents})
+    return jeux
+
+
+def suivre_itch(jeux: list, etat: dict, jour: str) -> dict:
+    """Ajoute à l état les achats apparus depuis le passage précédent, datés de `jour`.
+
+    Le net d un nouvel achat est la hausse des gains du jeu, partagée entre les achats
+    nouveaux. Un compte qui baisse (remboursement) ne retire rien : il est noté.
+    """
+    vus = etat.setdefault("jeux", {})
+    achats = etat.setdefault("achats", [])
+    for g in jeux:
+        avant = vus.get(g["id"]) or {"achats": 0, "cents": 0}
+        nouveaux = g["achats"] - int(avant.get("achats") or 0)
+        if nouveaux > 0:
+            hausse = max(0, g["cents"] - int(avant.get("cents") or 0))
+            for _ in range(nouveaux):
+                achats.append({"jour": jour, "produit": g["titre"],
+                               "net_usd": round(hausse / 100 / nouveaux, 4)})
+        vus[g["id"]] = {"titre": g["titre"], "achats": g["achats"], "cents": g["cents"]}
+    return etat
+
+
+def lire_itch(dossier: Path, ecrire: bool = True):
+    """Achats itch.io (en USD) suivis dans `dossier/achats.json`, ou None si non lu."""
+    try:
+        cle = str(json.loads(ITCH_CLE.read_text(encoding="utf-8")).get("api_key") or "").strip()
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not cle:
+        return None
+    chemin = dossier / "achats.json"
+    try:
+        etat = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
+        if not isinstance(etat, dict):
+            etat = {}
+        jeux = _itch_jeux(cle)
+    except Exception:  # réseau, quota, réponse inattendue : itch.io non lu cette fois
+        return None
+    maintenant = dt.datetime.now(PARIS).replace(microsecond=0)
+    etat = suivre_itch(jeux, etat, maintenant.date().isoformat())
+    etat["lu"] = maintenant.isoformat()
+    if ecrire:
+        ecrire_atomique(chemin, json.dumps(etat, ensure_ascii=False, indent=2) + "\n")
+    return {"fichier": "API itch.io (my-games)", "lu": etat["lu"],
+            "achats": list(etat.get("achats") or []), "jeux": len(jeux)}
+
+
 # --- construction ------------------------------------------------------------
 
 def arrondi(x: float) -> float:
     return round(x + 0.0, 2)
 
 
-def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None) -> dict:
+def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
+               itch: dict | None = None) -> dict:
     debut = dt.date.fromisoformat(releve["date"])
     fin = dt.date.fromisoformat(releve["fin"])
 
@@ -375,11 +448,26 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None)
             if debut <= j <= fin:
                 kp_retenues.append(a)
     taux = kp["taux_eur"] if kp else 0.0
+    # itch.io : gains en USD, convertis au même taux BCE que KiezelPay. Sans ce taux,
+    # itch.io est noté non lu plutôt que compté au hasard.
+    if itch is not None and not taux:
+        itch = None
+        itch_raison = "taux USD → EUR indisponible (aucun relevé KiezelPay)"
+    else:
+        itch_raison = "aucune clé d API itch.io lisible, ou API injoignable"
+    itch_retenues = []
+    if itch:
+        for a in itch["achats"]:
+            j = dt.date.fromisoformat(a["jour"])
+            if debut <= j <= fin:
+                itch_retenues.append(a)
     net_garmin = arrondi(sum(v["net"] for v in retenues))
     net_kp = arrondi(sum(a["net_usd"] for a in kp_retenues) * taux) if kp_retenues else 0.0
-    net = arrondi(net_garmin + net_kp)
+    net_itch = arrondi(sum(a["net_usd"] for a in itch_retenues) * taux) if itch_retenues else 0.0
+    net = arrondi(net_garmin + net_kp + net_itch)
     jours = (fin - debut).days + 1
-    tous_jours = [v["jour"] for v in retenues] + [a["jour"] for a in kp_retenues]
+    tous_jours = ([v["jour"] for v in retenues] + [a["jour"] for a in kp_retenues]
+                  + [a["jour"] for a in itch_retenues])
     premier, dernier = min(tous_jours), max(tous_jours)
 
     par_produit = {}
@@ -393,12 +481,18 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None)
                                                   "source": "KiezelPay"})
         p["ventes"] += 1
         p["net"] += a["net_usd"] * taux
+    for a in itch_retenues:
+        p = par_produit.setdefault(a["produit"], {"nom": a["produit"], "ventes": 0, "net": 0.0,
+                                                  "source": "itch.io"})
+        p["ventes"] += 1
+        p["net"] += a["net_usd"] * taux
     produits = sorted(par_produit.values(), key=lambda p: (-p["ventes"], -p["net"], p["nom"]))
     for p in produits:
         p["net"] = arrondi(p["net"])
 
     lignes = [{"jour": v["jour"], "net": v["net"]} for v in retenues]
     lignes += [{"jour": a["jour"], "net": a["net_usd"] * taux} for a in kp_retenues]
+    lignes += [{"jour": a["jour"], "net": a["net_usd"] * taux} for a in itch_retenues]
     # Dates deja locales (Europe/Paris) : le mois et l annee sont ceux des
     # dernieres ventes, pas ceux de la fin annoncee de la periode.
     par_mois = {}
@@ -438,13 +532,27 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None)
             "taux_eur": taux,
             "taux_source": kp.get("taux_source") or "",
         })
+    if itch is not None:
+        sources.append({
+            "id": "itch", "nom": "itch.io", "etat": "lu",
+            "ventes": len(itch_retenues), "net": net_itch, "retours": 0,
+            "fichiers": [itch["fichier"]],
+            "devise_source": "USD",
+            "net_source": arrondi(sum(a["net_usd"] for a in itch_retenues)),
+            "taux_eur": taux,
+            "taux_source": kp.get("taux_source") or "",
+        })
     non_lues = ([] if kp is not None else
                 [{"id": "kiezelpay", "nom": "KiezelPay",
                   "raison": "aucun releve KiezelPay depose ; tableau derriere une connexion"}])
+    if itch is None:
+        non_lues.append({"id": "itch", "nom": "itch.io", "raison": itch_raison})
 
     alertes = []
     if kp is None:
         alertes.append("KiezelPay non lu")
+    if itch is None:
+        alertes.append("itch.io non lu")
     if (fin - dt.date.fromisoformat(dernier)).days > 1:
         alertes.append("dernière vente le " + dernier[8:10] + "/" + dernier[5:7])
     if (dt.date.today() - fin).days > 2:
@@ -461,7 +569,7 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None)
                     "premier": premier, "dernier": dernier,
                     "jours_couverts": (dt.date.fromisoformat(dernier)
                                        - dt.date.fromisoformat(premier)).days + 1},
-        "totaux": {"ventes": len(retenues) + len(kp_retenues), "net": net,
+        "totaux": {"ventes": len(retenues) + len(kp_retenues) + len(itch_retenues), "net": net,
                    "devise": "EUR", "retours": nb_retours},
         "sources": sources,
         "non_lues": non_lues,
@@ -501,7 +609,12 @@ def etat_markdown(d: dict, releve: dict, exports: list, kp: dict | None = None) 
     l.append(f"- **{t['retours']} retours** signalés par Garmin.\n")
     l.append("## Par source\n")
     for s in d["sources"]:
-        if s["id"] == "kiezelpay":
+        if s["id"] == "itch":
+            l.append(f"- **{s['nom']}** : {s['ventes']} ventes, {s['net']:.2f} EUR "
+                     f"({s['net_source']:.2f} USD au taux de {s['taux_eur']:.5f} EUR par USD), "
+                     f"{s['retours']} retours — lu par l API itch.io ; chaque achat est daté "
+                     f"du jour où le relevé l a vu.")
+        elif s["id"] == "kiezelpay":
             l.append(f"- **{s['nom']}** : {s['ventes']} ventes, {s['net']:.2f} EUR "
                      f"({s['net_source']:.2f} USD au taux de {s['taux_eur']:.5f} EUR par USD), "
                      f"{s['retours']} retours — lu par l API marchand KiezelPay "
@@ -656,6 +769,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Releve des ventes pour la carte r1")
     ap.add_argument("--csv", default=str(DEFAUT_CSV), help="dossier des exports CSV Garmin")
     ap.add_argument("--kiezelpay", default=str(DEFAUT_KIEZELPAY), help="dossier des releves JSON KiezelPay")
+    ap.add_argument("--itch", default=str(DEFAUT_ITCH), help="dossier de l etat des achats itch.io")
     ap.add_argument("--sortie", default=str(DEFAUT_SORTIE), help="dossier de data.json et etat.md.enc")
     ap.add_argument("--publier", action="store_true", help="commit et push apres ecriture")
     ap.add_argument("--simuler", action="store_true", help="n ecrit rien")
@@ -666,7 +780,8 @@ def main() -> int:
         releve = releve_garmin()
         kiezel = courriels_kiezelpay()
         kp = lire_kiezelpay(Path(a.kiezelpay))
-        d = construire(exports, releve, kiezel, kp)
+        itch = lire_itch(Path(a.itch), ecrire=not a.simuler)
+        d = construire(exports, releve, kiezel, kp, itch)
     except Echec as e:
         print(f"echec : {e}", file=sys.stderr)
         print("rien n a ete ecrit, le dernier fichier valide reste en place", file=sys.stderr)

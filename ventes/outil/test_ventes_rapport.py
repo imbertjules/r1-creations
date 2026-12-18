@@ -90,6 +90,86 @@ class Totaux(unittest.TestCase):
             self.assertEqual(d["periode"]["dernier"], "2026-12-28")
 
 
+class Itch(unittest.TestCase):
+    def test_nouvel_achat_date_du_jour_et_net_de_la_hausse(self):
+        etat = rapport.suivre_itch(
+            [{"id": "1", "titre": "Crank Tumble", "achats": 1, "cents": 149},
+             {"id": "2", "titre": "Crank Grid", "achats": 0, "cents": 0}], {}, "2026-12-18")
+        self.assertEqual(etat["achats"],
+                         [{"jour": "2026-12-18", "produit": "Crank Tumble", "net_usd": 1.49}])
+        # Passage suivant sans nouvel achat : rien d ajouté.
+        etat = rapport.suivre_itch(
+            [{"id": "1", "titre": "Crank Tumble", "achats": 1, "cents": 149}], etat, "2026-12-19")
+        self.assertEqual(len(etat["achats"]), 1)
+        # Deux achats de plus : la hausse est partagée.
+        etat = rapport.suivre_itch(
+            [{"id": "1", "titre": "Crank Tumble", "achats": 3, "cents": 447}], etat, "2026-12-20")
+        self.assertEqual([a["net_usd"] for a in etat["achats"][1:]], [1.49, 1.49])
+
+    def test_remboursement_ne_retire_rien(self):
+        etat = rapport.suivre_itch(
+            [{"id": "1", "titre": "A", "achats": 2, "cents": 200}], {}, "2026-12-18")
+        etat = rapport.suivre_itch(
+            [{"id": "1", "titre": "A", "achats": 1, "cents": 100}], etat, "2026-12-19")
+        self.assertEqual(len(etat["achats"]), 2)
+        self.assertEqual(etat["jeux"]["1"]["achats"], 1)
+
+    def _kp(self):
+        return {"fichier": "kp.json", "lu": None, "taux_eur": 0.9, "taux_source": "BCE",
+                "achats": [{"jour": "2026-12-10", "produit": "Pebble", "net_usd": 1.0}],
+                "essais_actifs": 0, "solde_usd": 0}
+
+    def test_construire_compte_itch(self):
+        with tempfile.TemporaryDirectory() as td:
+            export = rapport.lire_export(ecrire_export(Path(td), [
+                ligne("2026-12-05 10:00:00 UTC", "Montre", 2.00)]))
+            itch = {"fichier": "API itch.io (my-games)", "lu": None,
+                    "achats": [{"jour": "2026-12-18", "produit": "Crank Tumble", "net_usd": 1.49}]}
+            d = rapport.construire([export], releve("2026-12-01", "2026-12-18"), 0,
+                                   self._kp(), itch)
+            src = {s["id"]: s for s in d["sources"]}
+            self.assertEqual(src["itch"]["ventes"], 1)
+            self.assertEqual(src["itch"]["net"], round(1.49 * 0.9, 2))
+            self.assertEqual(d["totaux"]["ventes"], 3)
+            self.assertEqual(d["periode"]["dernier"], "2026-12-18")
+            self.assertIn("Crank Tumble", [p["nom"] for p in d["produits"]])
+            self.assertNotIn("itch.io non lu", d["alertes"])
+            self.assertIn("Où j en suis", rapport.etat_markdown(
+                d, releve("2026-12-01", "2026-12-18"), [export], self._kp()))
+
+    def test_sans_itch_ou_sans_taux_note_non_lu(self):
+        with tempfile.TemporaryDirectory() as td:
+            export = rapport.lire_export(ecrire_export(Path(td), [
+                ligne("2026-12-05 10:00:00 UTC", "Montre", 2.00)]))
+            itch = {"fichier": "x", "lu": None,
+                    "achats": [{"jour": "2026-12-18", "produit": "A", "net_usd": 1.0}]}
+            for kp, it in ((self._kp(), None), (None, itch)):
+                d = rapport.construire([export], releve("2026-12-01", "2026-12-18"), 0, kp, it)
+                self.assertIn("itch", [s["id"] for s in d["non_lues"]])
+                self.assertIn("itch.io non lu", d["alertes"])
+                self.assertEqual(d["totaux"]["ventes"], 1 + (1 if kp else 0))
+
+    def test_lire_itch_sans_cle_rend_none(self):
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(rapport, "ITCH_CLE", Path(td) / "absent.json"):
+            self.assertIsNone(rapport.lire_itch(Path(td)))
+
+    def test_lire_itch_ecrit_l_etat(self):
+        with tempfile.TemporaryDirectory() as td:
+            cle = Path(td) / "itch.json"
+            cle.write_text('{"api_key": "essai"}', encoding="utf-8")
+            jeux = [{"id": "1", "titre": "A", "achats": 1, "cents": 100}]
+            with mock.patch.object(rapport, "ITCH_CLE", cle), \
+                    mock.patch.object(rapport, "_itch_jeux", return_value=jeux):
+                it = rapport.lire_itch(Path(td) / "etat")
+                self.assertEqual(len(it["achats"]), 1)
+                self.assertTrue((Path(td) / "etat" / "achats.json").exists())
+                # Une simulation n écrit pas l état.
+                it2 = rapport.lire_itch(Path(td) / "etat2", ecrire=False)
+                self.assertEqual(len(it2["achats"]), 1)
+                self.assertFalse((Path(td) / "etat2" / "achats.json").exists())
+
+
 class ErreurImap(unittest.TestCase):
     def test_connexion_impossible_donne_un_echec_clair(self):
         with mock.patch("imaplib.IMAP4_SSL", side_effect=OSError("reseau coupe")):
