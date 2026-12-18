@@ -1,0 +1,112 @@
+/* verrou.css — écran de code d'une carte r1 protégée (240 × 282). */
+
+#verrou {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 240px;
+  height: 282px;
+  padding: 7px 10px 5px;
+  background: #000000;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+#verrou[hidden] {
+  display: none !important;
+}
+
+#verrou-haut {
+  flex: 0 0 auto;
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+#verrou-consigne {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+#verrou-points {
+  font-size: 14px;
+  line-height: 1.25;
+  letter-spacing: 2px;
+  color: #FE5000;
+  min-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#verrou-message {
+  font-size: 10px;
+  line-height: 1.2;
+  min-height: 12px;
+  color: #FE5000;
+}
+
+#verrou-clavier {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 3px;
+  margin-top: 3px;
+}
+
+#verrou-clavier[hidden] {
+  display: none !important;
+}
+
+.verrou-touche {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid #2a2a30;
+  border-radius: 7px;
+  background: #151519;
+  color: #ffffff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  min-height: 34px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.verrou-touche:active {
+  background: #2a2a30;
+}
+
+.verrou-touche.survol {
+  border-color: #FE5000;
+  box-shadow: inset 0 0 0 1px #FE5000;
+}
+
+.verrou-touche.eff {
+  font-size: 12px;
+  color: #b9bdc4;
+}
+
+.verrou-touche.ok {
+  background: #FE5000;
+  border-color: #FE5000;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+#verrou-aide {
+  flex: 0 0 auto;
+  font-size: 8.5px;
+  line-height: 1.2;
+  color: #8b9097;
+  text-align: center;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+#verrou-aide[hidden] {
+  display: none !important;
+}

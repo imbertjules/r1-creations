@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1.0, user-scalable=no">
+<title>Matomo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="verrou.css">
+</head>
+<body>
+<div id="ecran" data-etat="chargement" data-vue="ensemble" data-source="aucune" data-version="1.0.0">
+  <div id="barre"><i id="prog"></i></div>
+
+  <header>
+    <button id="page" type="button" aria-label="Passer de l'ensemble aux sites">ensemble</button>
+    <button id="case" type="button" aria-pressed="false" aria-label="Marquer ce site comme vu" hidden>
+      <span id="case-boite" aria-hidden="true"></span><span id="case-lib">à voir</span>
+    </button>
+    <span id="pos"><span id="n">--</span><span class="sep">/</span><span id="tot">--</span></span>
+  </header>
+
+  <main id="corps">
+    <div id="chapeau" class="chapeau"></div>
+    <h1 id="nom" hidden></h1>
+    <div class="chiffre"><span id="grand">--</span><span id="unite" class="unite">visites</span></div>
+    <div id="sous" class="sous">lecture du relevé</div>
+    <div class="regle"></div>
+    <div id="barres" class="barres" aria-hidden="true"></div>
+    <div class="regle"></div>
+    <div id="lignes"></div>
+  </main>
+
+  <footer><span id="etat"></span><span id="version">v1.0.0</span></footer>
+  <div id="appui-long" hidden>retour à l'ensemble</div>
+</div>
+<script src="chiffrement.js"></script>
+<script src="verrou.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
