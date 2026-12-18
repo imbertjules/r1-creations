@@ -1,5 +1,15 @@
 # Historique — Ventes
 
+## Générateur — 2026-12-18 (carte inchangée, 1.4.0)
+
+- itch.io devient le troisième canal de vente, à côté de Garmin et KiezelPay. Le relevé lit
+  les jeux du compte par l'API itch.io (clé dans `/opt/data/secrets/itch.json` sur le fix,
+  jamais dans le dépôt). L'API ne date pas les achats : chaque nouvel achat est daté du jour
+  où le relevé le voit, et l'état des achats déjà vus est gardé dans
+  `/opt/data/ventes/itch/achats.json`. Les gains en USD sont convertis au taux BCE du relevé
+  KiezelPay ; sans ce taux, ou sans clé, itch.io est noté « non lu ». Les ventes itch.io
+  entrent aussi dans la série journalière de la page courbe.
+
 ## 1.4.0 — 2026-12-18
 
 - Quatrième page **courbe** : une barre par jour (hauteur = net encaissé ce jour-là, Garmin et
