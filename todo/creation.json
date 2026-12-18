@@ -2,9 +2,9 @@
   "id": "todo",
   "title": "En cours",
   "url": "https://imbertjules.github.io/r1-creations/todo/",
-  "description": "Tes sujets ouverts, un par ecran",
+  "description": "Tes sujets ouverts, un par écran",
   "iconUrl": "https://github.com/imbertjules.png",
   "themeColor": "#FE5000",
-  "version": "1.3.0",
-  "date": "2026-12-17"
+  "version": "1.4.0",
+  "date": "2026-12-18"
 }

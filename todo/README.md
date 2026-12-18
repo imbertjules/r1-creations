@@ -1,7 +1,7 @@
 # En cours (todo) — création r1
 
-- **Version :** 1.3.0
-- **Date :** 2026-12-17
+- **Version :** 1.4.0
+- **Date :** 2026-12-18
 - **Adresse :** https://imbertjules.github.io/r1-creations/todo/
 - **Source :** `todo/index.html`, `todo/style.css`, `todo/app.js`, `todo/chiffrement.js`, `todo/verrou.js`, `todo/verrou.css`, `todo/data.json`, `todo/outil/r1_todo_rapport.py`, `todo/creation.json`, `todo/VERSION`
 - **QR :** `qr/todo.html` (page plein écran) — contenu JSON dans `qr/todo.json`
@@ -11,7 +11,10 @@
 Un sujet par écran : titre en grand, qui doit agir, âge, ce qui manque pour le clore, le geste
 suivant. Les textes sont complets (aucune coupe ni « … »), les options de décision sont
 numérotées sur des lignes distinctes, et la taille du texte s'ajuste pour que tout tienne dans
-les 240 × 282 px. Compteur en haut et filtre « toi » / « tout » par appui sur la pastille en haut à
+les 240 × 282 px, sans jamais descendre sous 10 px : un sujet encore trop long défile à la
+molette (ou aux flèches du clavier) avant de passer au suivant. La liste est rechargée au retour
+au premier plan et toutes les 15 minutes ; un relevé de plus de 7 h s'affiche en orange avec son
+âge dans le pied. Compteur en haut et filtre « toi » / « tout » par appui sur la pastille en haut à
 droite. Une case à cocher dans l'entête, en haut de l'écran, marque le sujet comme fait : cocher ou décocher au
 tactile (appui sur la case) ou à la molette + bouton latéral (la molette choisit le sujet, le
 bouton latéral bascule la case). Le titre coché est barré et grisé, la case passe en accent avec
@@ -54,9 +57,15 @@ Le cron emploie `/opt/data/scripts/releve-todo-r1.sh`. En cas d'échec de lectur
 illisible, la source et `todo/data.json` restent tels quels (code 2). Pour régénérer sans
 relire les tableaux : `todo/outil/r1_todo_rapport.py --publier`.
 
+Si le contenu est le même que celui du relevé déjà publié (hors date `maj`), rien n'est écrit
+ni commité : le dépôt ne grossit plus à chaque passage. Passé 6 h sans changement, le relevé
+est republié quand même, pour que la date affichée prouve qu'il tourne (`--battement HEURES`
+pour changer ce délai, `--forcer` pour republier tout de suite). La publication exige que la
+copie de travail soit sur `main` et ne commite que `todo/data.json`.
+
 ## Commandes
 
-- Molette haut / bas : précédent / suivant.
+- Molette haut / bas : fait défiler un sujet trop long, sinon précédent / suivant.
 - Bouton latéral : coche / décoche le sujet affiché.
 - Appui sur la case en bas : coche / décoche le sujet affiché.
 - Appui sur le corps : sujet suivant.

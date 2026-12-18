@@ -123,6 +123,17 @@ def chiffrer_json(obj, code: str, iterations: int = ITERATIONS, sel: bytes | Non
     return json.dumps(env, ensure_ascii=False, indent=1) + "\n"
 
 
+def clair_publie(chemin_enveloppe, code: str):
+    """Clair JSON de l'enveloppe déjà publiée, ou None si elle est absente,
+    illisible ou chiffrée avec un autre code. Sert à ne pas republier un relevé
+    dont le contenu n'a pas bougé (l'IV aléatoire change le fichier à chaque fois)."""
+    try:
+        env = json.loads(Path(chemin_enveloppe).read_text(encoding="utf-8"))
+        return json.loads(dechiffrer_octets(env, code).decode("utf-8"))
+    except Exception:
+        return None
+
+
 def chiffrer_texte(texte: str, code: str, iterations: int = ITERATIONS, sel: bytes | None = None) -> str:
     env = chiffrer_octets(texte.encode("utf-8"), code, iterations, sel)
     return json.dumps(env, ensure_ascii=False, indent=1) + "\n"

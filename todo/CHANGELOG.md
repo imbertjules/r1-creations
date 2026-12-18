@@ -1,5 +1,15 @@
 # Historique — En cours (todo)
 
+## 1.4.0 — 2026-12-18
+
+- Rechargement de la liste quand la carte revient au premier plan (`visibilitychange`) et toutes
+  les 15 minutes.
+- Relevé de plus de 7 h signalé en orange dans le pied, avec son âge (« il y a 9 h »).
+- Sujet long : la taille ne descend plus sous 10 px ; le texte défile à la molette (ou aux
+  flèches) au lieu d'être réduit à 8 px.
+- Textes accentués corrigés (« rien de noté », « vérifie le réseau, puis rouvre »).
+- Essai rejouable `todo/essais/parcours.mjs` (Chrome headless 240 × 282).
+
 ## 1.3.0 — 2026-12-17
 
 - Textes complets : plus aucune troncature à 110/120 caractères ni « … » dans `manque` ou
