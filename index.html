@@ -16,6 +16,18 @@
   footer{margin-top:22px;font-size:12px;color:#6f6f7a}
   footer a{display:inline;padding:0;background:none;border:0;color:#9a9aa4;text-decoration:underline}
 </style>
+<script src="https://browser.sentry-cdn.com/11.28.0/bundle.tracing.min.js" crossorigin="anonymous"></script>
+<script>
+  if (window.Sentry) {
+    Sentry.init({
+      dsn: "https://87c1b3b004647a4014b5dd5df93f47a6@o4512617199697920.ingest.de.sentry.io/4512630862184528",
+      environment: "production",
+      release: "r1-creations@2026-12-20",
+      tracesSampleRate: 0.1,
+      ignoreErrors: ["ResizeObserver loop limit exceeded", "Non-Error promise rejection captured"],
+    });
+  }
+</script>
 </head>
 <body>
   <h1>Créations r1</h1>

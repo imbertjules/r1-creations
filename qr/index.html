@@ -11,6 +11,18 @@
   a{display:block;padding:14px 16px;border-radius:12px;background:#16161c;color:#f2f2f5;text-decoration:none;border:1px solid #26262f}
   span{display:block;font-size:12px;color:#9a9aa4;margin-top:4px}
 </style>
+<script src="https://browser.sentry-cdn.com/11.28.0/bundle.tracing.min.js" crossorigin="anonymous"></script>
+<script>
+  if (window.Sentry) {
+    Sentry.init({
+      dsn: "https://87c1b3b004647a4014b5dd5df93f47a6@o4512617199697920.ingest.de.sentry.io/4512630862184528",
+      environment: "production",
+      release: "r1-creations@2026-12-20",
+      tracesSampleRate: 0.1,
+      ignoreErrors: ["ResizeObserver loop limit exceeded", "Non-Error promise rejection captured"],
+    });
+  }
+</script>
 </head>
 <body>
   <h1>Créations r1 — QR plein écran</h1>
