@@ -137,6 +137,20 @@ class Itch(unittest.TestCase):
             self.assertIn("Où j en suis", rapport.etat_markdown(
                 d, releve("2026-12-01", "2026-12-18"), [export], self._kp()))
 
+    def test_periode_sans_vente_garmin_publiee_si_itch_a_vendu(self):
+        with tempfile.TemporaryDirectory() as td:
+            export = rapport.lire_export(ecrire_export(Path(td), [
+                ligne("2026-12-16 10:00:00 UTC", "Montre", 2.00)]))
+            itch = {"fichier": "x", "lu": None,
+                    "achats": [{"jour": "2026-12-18", "produit": "Crank Tumble", "net_usd": 1.49}]}
+            d = rapport.construire([export], releve("2026-12-17", "2026-12-19"), 0,
+                                   self._kp(), itch)
+            self.assertEqual(d["totaux"]["ventes"], 1)
+            self.assertEqual({s["id"]: s["ventes"] for s in d["sources"]}["garmin"], 0)
+            self.assertEqual(d["periode"]["dernier"], "2026-12-18")
+            with self.assertRaises(rapport.Echec):
+                rapport.construire([export], releve("2026-12-17", "2026-12-19"), 0)
+
     def test_sans_itch_ou_sans_taux_note_non_lu(self):
         with tempfile.TemporaryDirectory() as td:
             export = rapport.lire_export(ecrire_export(Path(td), [
