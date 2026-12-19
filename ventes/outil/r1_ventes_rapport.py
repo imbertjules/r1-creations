@@ -120,6 +120,25 @@ def mot_de_passe() -> str:
     return r.stdout.strip()
 
 
+#: Adresse du compte IMAP : jamais dans le dépôt. Variable COURRIELS_COMPTE, sinon champ
+#: « compte » du fichier secret du fix (droits 600).
+COMPTE_FICHIER = Path(os.environ.get("COURRIELS_COMPTE_FICHIER")
+                      or "/opt/data/secrets/courriels-compte.json")
+
+
+def compte_imap() -> str:
+    valeur = (os.environ.get("COURRIELS_COMPTE") or "").strip()
+    if valeur:
+        return valeur
+    try:
+        valeur = str(json.loads(COMPTE_FICHIER.read_text(encoding="utf-8")).get("compte") or "")
+    except (OSError, ValueError, AttributeError):
+        valeur = ""
+    if not valeur.strip():
+        raise Echec(f"compte IMAP introuvable (COURRIELS_COMPTE ou {COMPTE_FICHIER})")
+    return valeur.strip()
+
+
 # --- courriel Garmin ---------------------------------------------------------
 
 def _texte(part: email.message.Message) -> str:
@@ -179,7 +198,7 @@ def releve_garmin() -> dict:
     M = None
     try:
         M = imaplib.IMAP4_SSL(IMAP_HOTE, 993, timeout=60)
-        M.login("imbertjules@gmail.com", mot_de_passe())
+        M.login(compte_imap(), mot_de_passe())
         typ, _ = M.select(IMAP_DOSSIER, readonly=True)
         if typ != "OK":
             raise Echec(f"dossier IMAP illisible ({typ})")
@@ -241,7 +260,7 @@ def courriels_kiezelpay() -> int:
     M = None
     try:
         M = imaplib.IMAP4_SSL(IMAP_HOTE, 993, timeout=60)
-        M.login("imbertjules@gmail.com", mot_de_passe())
+        M.login(compte_imap(), mot_de_passe())
         typ, _ = M.select(IMAP_DOSSIER, readonly=True)
         if typ != "OK":
             raise Echec(f"dossier IMAP illisible ({typ})")
