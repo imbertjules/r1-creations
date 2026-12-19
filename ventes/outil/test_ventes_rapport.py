@@ -204,6 +204,20 @@ class Serie(unittest.TestCase):
             self.assertEqual(len(d["serie"]), 4)
 
 
+class CompteImap(unittest.TestCase):
+    def test_variable_puis_fichier_puis_echec(self):
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "compte.json"
+            with mock.patch.object(rapport, "COMPTE_FICHIER", f), \
+                 mock.patch.dict("os.environ", {"COURRIELS_COMPTE": ""}):
+                with self.assertRaises(rapport.Echec):
+                    rapport.compte_imap()
+                f.write_text('{"compte": "essai@exemple.invalid"}', encoding="utf-8")
+                self.assertEqual(rapport.compte_imap(), "essai@exemple.invalid")
+            with mock.patch.dict("os.environ", {"COURRIELS_COMPTE": "autre@exemple.invalid"}):
+                self.assertEqual(rapport.compte_imap(), "autre@exemple.invalid")
+
+
 class ErreurImap(unittest.TestCase):
     def test_connexion_impossible_donne_un_echec_clair(self):
         with mock.patch("imaplib.IMAP4_SSL", side_effect=OSError("reseau coupe")):
@@ -213,6 +227,7 @@ class ErreurImap(unittest.TestCase):
 
     def test_login_refuse_donne_un_echec_clair(self):
         with mock.patch("imaplib.IMAP4_SSL") as cls, \
+             mock.patch.object(rapport, "compte_imap", return_value="essai@exemple.invalid"), \
              mock.patch.object(rapport, "mot_de_passe", return_value="x"):
             cls.return_value.login.side_effect = imaplib.IMAP4.error("LOGIN failed")
             with self.assertRaises(rapport.Echec) as ctx:
