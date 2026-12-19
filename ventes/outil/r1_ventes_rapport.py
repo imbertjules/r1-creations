@@ -439,10 +439,24 @@ def arrondi(x: float) -> float:
     return round(x + 0.0, 2)
 
 
+def jours_ouvres_entre(avant: dt.date, apres: dt.date) -> int:
+    """Jours du lundi au vendredi strictement après `avant`, jusqu à `apres` inclus."""
+    n, j = 0, avant + dt.timedelta(days=1)
+    while j <= apres:
+        if j.weekday() < 5:
+            n += 1
+        j += dt.timedelta(days=1)
+    return n
+
+
 def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
-               itch: dict | None = None) -> dict:
+               itch: dict | None = None, aujourdhui: dt.date | None = None) -> dict:
     debut = dt.date.fromisoformat(releve["date"])
-    fin = dt.date.fromisoformat(releve["fin"])
+    fin_garmin = dt.date.fromisoformat(releve["fin"])
+    # Garmin n envoie pas de rapport le week-end : la période reste celle du vendredi.
+    # Les autres sources (KiezelPay, itch.io) et la courbe vont jusqu à aujourd hui,
+    # pour qu une vente du samedi ne reste pas hors période jusqu au lundi.
+    fin = max(fin_garmin, aujourdhui) if aujourdhui else fin_garmin
 
     # Un seul releve a la fois : l export le plus recent, jamais deux melanges.
     principal = max(exports, key=lambda e: (e["couvert_a"] or "", e["couvert_de"] or ""))
@@ -450,9 +464,9 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
     retenues, retours = [], {}
     for v in principal["ventes"]:
         j = dt.date.fromisoformat(v["jour"])
-        if debut <= j <= fin:
+        if debut <= j <= fin_garmin:
             retenues.append(v)
-    if principal["couvert_a"] and dt.date.fromisoformat(principal["couvert_a"]) >= fin - dt.timedelta(days=7):
+    if principal["couvert_a"] and dt.date.fromisoformat(principal["couvert_a"]) >= fin_garmin - dt.timedelta(days=7):
         for r in principal["retours"]:
             retours[r["titre"]] = max(retours.get(r["titre"], 0), r["n"])
 
@@ -592,7 +606,8 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
         alertes.append("itch.io non lu")
     if (fin - dt.date.fromisoformat(dernier)).days > 1:
         alertes.append("dernière vente le " + dernier[8:10] + "/" + dernier[5:7])
-    if (dt.date.today() - fin).days > 2:
+    # Rapport Garmin ancien : plus d un jour ouvré sans rapport (le week-end ne compte pas).
+    if jours_ouvres_entre(fin_garmin, aujourdhui or dt.date.today()) > 1:
         alertes.append("releve ancien")
 
     meilleure = max(sources, key=lambda x: (x["net"], x["ventes"]))["nom"]
@@ -602,7 +617,7 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
         "maj": dt.datetime.now(PARIS).replace(microsecond=0).isoformat(),
         "releve": {"date": releve["date"], "fin": releve["fin"],
                    "recu": releve["recu"], "source": "courriel Garmin"},
-        "periode": {"debut": releve["date"], "fin": releve["fin"], "jours": jours,
+        "periode": {"debut": releve["date"], "fin": fin.isoformat(), "jours": jours,
                     "premier": premier, "dernier": dernier,
                     "jours_couverts": (dt.date.fromisoformat(dernier)
                                        - dt.date.fromisoformat(premier)).days + 1},
@@ -819,7 +834,8 @@ def main() -> int:
         kiezel = courriels_kiezelpay()
         kp = lire_kiezelpay(Path(a.kiezelpay))
         itch = lire_itch(Path(a.itch), ecrire=not a.simuler)
-        d = construire(exports, releve, kiezel, kp, itch)
+        d = construire(exports, releve, kiezel, kp, itch,
+                       aujourdhui=dt.datetime.now(PARIS).date())
     except Echec as e:
         print(f"echec : {e}", file=sys.stderr)
         print("rien n a ete ecrit, le dernier fichier valide reste en place", file=sys.stderr)

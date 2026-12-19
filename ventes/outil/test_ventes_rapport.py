@@ -151,6 +151,31 @@ class Itch(unittest.TestCase):
             with self.assertRaises(rapport.Echec):
                 rapport.construire([export], releve("2026-12-17", "2026-12-19"), 0)
 
+    def test_week_end_sans_rapport_garmin(self):
+        # Rapport Garmin du vendredi 18/12, relevé du dimanche 20/12 : la vente itch.io
+        # du samedi est comptée, la courbe va jusqu au dimanche, pas d alerte « ancien ».
+        with tempfile.TemporaryDirectory() as td:
+            export = rapport.lire_export(ecrire_export(Path(td), [
+                ligne("2026-12-16 10:00:00 UTC", "Montre", 2.00)]))
+            itch = {"fichier": "x", "lu": None,
+                    "achats": [{"jour": "2026-12-19", "produit": "Crank Tumble", "net_usd": 1.49}]}
+            d = rapport.construire([export], releve("2026-12-14", "2026-12-18"), 0,
+                                   self._kp(), itch, aujourdhui=dt.date(2026, 12, 20))
+            self.assertEqual({s["id"]: s["ventes"] for s in d["sources"]}["itch"], 1)
+            self.assertEqual(d["periode"]["fin"], "2026-12-20")
+            self.assertEqual(d["serie"][-1]["jour"], "2026-12-20")
+            self.assertNotIn("releve ancien", d["alertes"])
+            # Mardi 22/12 sans nouveau rapport depuis vendredi : deux jours ouvrés, alerte.
+            d = rapport.construire([export], releve("2026-12-14", "2026-12-18"), 0,
+                                   self._kp(), itch, aujourdhui=dt.date(2026, 12, 22))
+            self.assertIn("releve ancien", d["alertes"])
+
+    def test_jours_ouvres(self):
+        v = dt.date(2026, 12, 18)  # vendredi
+        self.assertEqual(rapport.jours_ouvres_entre(v, dt.date(2026, 12, 20)), 0)
+        self.assertEqual(rapport.jours_ouvres_entre(v, dt.date(2026, 12, 21)), 1)
+        self.assertEqual(rapport.jours_ouvres_entre(v, dt.date(2026, 12, 22)), 2)
+
     def test_sans_itch_ou_sans_taux_note_non_lu(self):
         with tempfile.TemporaryDirectory() as td:
             export = rapport.lire_export(ecrire_export(Path(td), [
