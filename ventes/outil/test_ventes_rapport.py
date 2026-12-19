@@ -89,6 +89,20 @@ class Totaux(unittest.TestCase):
             self.assertEqual(d["periode"]["premier"], "2026-12-01")
             self.assertEqual(d["periode"]["dernier"], "2026-12-28")
 
+    def test_a_fin_egale_l_export_le_plus_large_gagne(self):
+        with tempfile.TemporaryDirectory() as td:
+            large = rapport.lire_export(ecrire_export(Path(td), [
+                ligne("2026-11-26 10:00:00 UTC", "A", 1.00),
+                ligne("2026-12-15 10:00:00 UTC", "A", 1.00),
+                ligne("2026-12-16 10:00:00 UTC", "A", 1.00),
+            ], "large.csv"))
+            court = rapport.lire_export(ecrire_export(Path(td), [
+                ligne("2026-12-15 10:00:00 UTC", "A", 1.00),
+                ligne("2026-12-16 10:00:00 UTC", "A", 1.00),
+            ], "court.csv"))
+            d = rapport.construire([court, large], releve("2026-11-15", "2026-12-19"), 0)
+            self.assertEqual(d["totaux"]["ventes"], 3)
+
 
 class Itch(unittest.TestCase):
     def test_nouvel_achat_date_du_jour_et_net_de_la_hausse(self):
