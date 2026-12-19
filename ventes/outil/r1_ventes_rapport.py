@@ -455,8 +455,6 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
     if principal["couvert_a"] and dt.date.fromisoformat(principal["couvert_a"]) >= fin - dt.timedelta(days=7):
         for r in principal["retours"]:
             retours[r["titre"]] = max(retours.get(r["titre"], 0), r["n"])
-    if not retenues:
-        raise Echec(f"aucune vente du {debut} au {fin} dans les exports disponibles")
 
     # KiezelPay : achats reussis et non rembourses dans la meme periode, en USD,
     # convertis en EUR au taux BCE note dans le releve.
@@ -487,6 +485,10 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
     jours = (fin - debut).days + 1
     tous_jours = ([v["jour"] for v in retenues] + [a["jour"] for a in kp_retenues]
                   + [a["jour"] for a in itch_retenues])
+    # Une période sans vente Garmin reste publiable si une autre source a vendu
+    # (KiezelPay, itch.io) ; seule une période sans aucune vente est refusée.
+    if not tous_jours:
+        raise Echec(f"aucune vente du {debut} au {fin}, toutes sources confondues")
     premier, dernier = min(tous_jours), max(tous_jours)
 
     par_produit = {}
