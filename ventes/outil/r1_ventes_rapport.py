@@ -449,6 +449,10 @@ def jours_ouvres_entre(avant: dt.date, apres: dt.date) -> int:
     return n
 
 
+def _neg_date(s: str | None) -> int:
+    return -dt.date.fromisoformat(s).toordinal() if s else 0
+
+
 def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
                itch: dict | None = None, aujourdhui: dt.date | None = None) -> dict:
     debut = dt.date.fromisoformat(releve["date"])
@@ -458,8 +462,10 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
     # pour qu une vente du samedi ne reste pas hors période jusqu au lundi.
     fin = max(fin_garmin, aujourdhui) if aujourdhui else fin_garmin
 
-    # Un seul releve a la fois : l export le plus recent, jamais deux melanges.
-    principal = max(exports, key=lambda e: (e["couvert_a"] or "", e["couvert_de"] or ""))
+    # Un seul releve a la fois : l export le plus recent, jamais deux melanges. A fin
+    # egale, le plus large : un export court (du 17 au 19/12) ne doit pas masquer
+    # l export complet qui couvre les memes dernieres ventes.
+    principal = min(exports, key=lambda e: (_neg_date(e["couvert_a"]), e["couvert_de"] or "9"))
     exports = [principal]
     retenues, retours = [], {}
     for v in principal["ventes"]:

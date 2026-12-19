@@ -1,5 +1,11 @@
 # Historique — Ventes
 
+## Générateur — 2026-12-19 (carte inchangée, 1.4.0)
+
+- À date de dernière vente égale, le relevé retient l'export Garmin le plus large. Un
+  export court (du 17 au 19/12) masquait l'export complet et la carte n'affichait que ses
+  quelques ventes.
+
 ## Générateur — 2026-12-18 (carte inchangée, 1.4.0)
 
 - itch.io devient le troisième canal de vente, à côté de Garmin et KiezelPay. Le relevé lit
