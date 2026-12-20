@@ -20,6 +20,39 @@ COULEUR_DEFAUT = "#FE5000"
 CHAMPS = ("id", "title", "url", "description", "iconUrl", "themeColor", "version", "date")
 ORDRE_CONNU = ["spotify", "ptt", "todo", "ventes"]
 
+# Sentry site 27 (déjà présent dans les pages publiques) — conservé par les générateurs.
+SNIPPET_SENTRY = """<script src="https://browser.sentry-cdn.com/11.28.0/bundle.tracing.min.js" crossorigin="anonymous"></script>
+<script>
+  if (window.Sentry) {
+    Sentry.init({
+      dsn: "https://87c1b3b004647a4014b5dd5df93f47a6@o4512617199697920.ingest.de.sentry.io/4512630862184528",
+      environment: "production",
+      release: "r1-creations@2026-12-20",
+      tracesSampleRate: 0.1,
+      ignoreErrors: ["ResizeObserver loop limit exceeded", "Non-Error promise rejection captured"],
+    });
+  }
+</script>
+"""
+
+# Mesure Matomo site 27 (r1-creations) — sans cookie, avant </head> des pages publiques.
+SNIPPET_MATOMO = """<!-- Matomo -->
+<script>
+  var _paq = window._paq = window._paq || [];
+  _paq.push(['disableCookies']);
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u = "https://matomo.idfluent.com/";
+    _paq.push(['setTrackerUrl', u + 'matomo.php']);
+    _paq.push(['setSiteId', '27']);
+    var d = document, g = d.createElement('script'), s = d.getElementsByTagName('script')[0];
+    g.async = true; g.src = u + 'matomo.js'; s.parentNode.insertBefore(g, s);
+  })();
+</script>
+<!-- End Matomo Code -->
+"""
+
 
 def lire_json(chemin: Path):
     with open(chemin, "r", encoding="utf-8") as f:
@@ -140,7 +173,7 @@ def ecrire_index(racine: Path, creations: list[dict]) -> Path:
   footer{{margin-top:22px;font-size:12px;color:#6f6f7a}}
   footer a{{display:inline;padding:0;background:none;border:0;color:#9a9aa4;text-decoration:underline}}
 </style>
-</head>
+{SNIPPET_SENTRY}{SNIPPET_MATOMO}</head>
 <body>
   <h1>Créations r1</h1>
   <p class="intro">{len(creations)} créations — applis web plein écran 240 × 282 pour le r1. <a href="./qr/">QR de toutes les cartes</a>.</p>
@@ -178,7 +211,7 @@ def ecrire_index_qr(racine: Path, creations: list[dict]) -> Path:
   a{{display:block;padding:14px 16px;border-radius:12px;background:#16161c;color:#f2f2f5;text-decoration:none;border:1px solid #26262f}}
   span{{display:block;font-size:12px;color:#9a9aa4;margin-top:4px}}
 </style>
-</head>
+{SNIPPET_SENTRY}{SNIPPET_MATOMO}</head>
 <body>
   <h1>Créations r1 — QR plein écran</h1>
   <ul>

@@ -212,7 +212,7 @@ def page_html(meta: dict, payload: str, svg: str) -> str:
     color: #555555; overflow-wrap: anywhere; line-height: 1.3;
   }}
 </style>
-</head>
+{commun.SNIPPET_SENTRY}{commun.SNIPPET_MATOMO}</head>
 <body>
 <div class="wrap" id="page">
   <div class="haut">r1 : création « {titre} »</div>
