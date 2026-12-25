@@ -1,5 +1,14 @@
 # Historique — Ventes
 
+## 1.5.0 — 2026-12-25
+
+- Cinquième page **téléchargements** : App Store, Google Play, Huawei, Samsung et Garmin, avec
+  le nombre d'applis en ligne et les téléchargements quand le store les donne. Garmin est lu sur
+  le store public (paliers additionnés, donc un minimum) ; l'App Store donne le nombre d'applis,
+  pas les téléchargements ; un store sans chiffre l'écrit en toutes lettres.
+- Générateur : lecture de `/opt/data/ventes/stores.json` et des stores publics ; une panne de
+  store ne bloque pas le relevé des ventes. Quatre tests ajoutés, essai rejouable étendu.
+
 ## Générateur — 2026-12-19 (carte inchangée, 1.4.0)
 
 - À date de dernière vente égale, le relevé retient l'export Garmin le plus large. Un

@@ -98,6 +98,14 @@ ITCH_CLE = Path(os.environ.get("ITCH_CLE") or "/opt/data/secrets/itch.json")
 DEFAUT_ITCH = Path("/opt/data/ventes/itch")
 ITCH_API = os.environ.get("ITCH_API", "https://itch.io/api/1/key").rstrip("/")
 
+#: Stores d applications de la page « applis » : la liste est tenue sur le fix, hors du
+#: dépôt. Un store porte `artiste` (App Store) ou `developpeur` (Garmin) quand le nombre
+#: d applis se lit sur le store public ; sinon `en_ligne` est écrit à la main, daté par `maj`.
+STORES_FICHIER = Path(os.environ.get("STORES_FICHIER") or "/opt/data/ventes/stores.json")
+APPLE_API = os.environ.get("APPLE_API", "https://itunes.apple.com/lookup")
+GARMIN_API = os.environ.get(
+    "GARMIN_API", "https://apps.garmin.com/api/appsLibraryExternalServices/api/asw/apps/developer")
+
 
 class Echec(Exception):
     """Echec propre : rien n est ecrit, le dernier fichier valide reste."""
@@ -433,6 +441,62 @@ def lire_itch(dossier: Path, ecrire: bool = True):
             "achats": list(etat.get("achats") or []), "jeux": len(jeux)}
 
 
+# --- stores d applications ----------------------------------------------------
+
+def _json_public(url: str):
+    q = urllib.request.Request(url, headers={"User-Agent": "releve-ventes-r1",
+                                             "Accept": "application/json"})
+    with urllib.request.urlopen(q, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def applis_apple(artiste: str) -> int:
+    """Nombre d applis du compte visibles sur l App Store français."""
+    doc = _json_public(f"{APPLE_API}?id={artiste}&entity=software&country=fr&limit=200")
+    return len({x["trackId"] for x in doc["results"] if x.get("wrapperType") == "software"})
+
+
+def applis_garmin(developpeur: str) -> tuple[int, int]:
+    """(applis en ligne, téléchargements) : Garmin ne donne que des paliers (1, 10, 100…),
+    la somme est donc un minimum. `startPageIndex` est un rang d appli, pas un numéro de page."""
+    vues, rang, taille = {}, 0, 30
+    while True:
+        lot = _json_public(f"{GARMIN_API}/{developpeur}?startPageIndex={rang}"
+                           f"&pageSize={taille}&sortType=mostPopular")
+        neuves = [a for a in lot if a["id"] not in vues]
+        vues.update({a["id"]: a for a in lot})
+        if len(lot) < taille or not neuves:
+            break
+        rang += taille
+    en_ligne = [a for a in vues.values() if a.get("status") == "APPROVED"]
+    return len(en_ligne), sum(int(a.get("downloadCount") or 0) for a in en_ligne)
+
+
+def lire_stores(fichier: Path) -> dict:
+    """Les stores de la page « applis ». Un store injoignable est noté non lu : cette page
+    ne fait jamais échouer le relevé des ventes."""
+    try:
+        doc = json.loads(fichier.read_text(encoding="utf-8"))
+        declares = list(doc["stores"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"maj": None, "liste": []}
+    liste = []
+    for s in declares:
+        en_ligne, telechargements, minimum = s.get("en_ligne"), None, False
+        note = s.get("note") or ""
+        try:
+            if s.get("artiste"):
+                en_ligne = applis_apple(s["artiste"])
+            elif s.get("developpeur"):
+                en_ligne, telechargements = applis_garmin(s["developpeur"])
+                minimum = True
+        except Exception:  # réseau, quota, réponse inattendue : store non lu cette fois
+            en_ligne, telechargements, minimum, note = None, None, False, "store injoignable"
+        liste.append({"id": s["id"], "nom": s["nom"], "en_ligne": en_ligne,
+                      "telechargements": telechargements, "minimum": minimum, "note": note})
+    return {"maj": doc.get("maj"), "liste": liste}
+
+
 # --- construction ------------------------------------------------------------
 
 def arrondi(x: float) -> float:
@@ -454,7 +518,8 @@ def _neg_date(s: str | None) -> int:
 
 
 def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
-               itch: dict | None = None, aujourdhui: dt.date | None = None) -> dict:
+               itch: dict | None = None, aujourdhui: dt.date | None = None,
+               stores: dict | None = None) -> dict:
     debut = dt.date.fromisoformat(releve["date"])
     fin_garmin = dt.date.fromisoformat(releve["fin"])
     # Garmin n envoie pas de rapport le week-end : la période reste celle du vendredi.
@@ -644,6 +709,7 @@ def construire(exports: list, releve: dict, kiezel: int, kp: dict | None = None,
             "tendance": tendance,
         },
         "alertes": alertes,
+        "stores": stores or {"maj": None, "liste": []},
     }
     if kp is not None:
         d["change"] = {"USD_EUR": taux, "source": kp.get("taux_source") or "",
@@ -696,6 +762,15 @@ def etat_markdown(d: dict, releve: dict, exports: list, kp: dict | None = None) 
         l.append("## Retours\n")
         for r in d["retours"]:
             l.append(f"- {r['n']} x {r['nom']}")
+        l.append("")
+    if d["stores"]["liste"]:
+        l.append("## Téléchargements par store\n")
+        for s in d["stores"]["liste"]:
+            applis = "non lu" if s["en_ligne"] is None else f"{s['en_ligne']} applis en ligne"
+            tel = ("téléchargements non lus" if s["telechargements"] is None else
+                   f"{s['telechargements']} téléchargements" + (" au moins" if s["minimum"] else ""))
+            l.append(f"- **{s['nom']}** : {applis}, {tel}"
+                     + (f" — {s['note']}." if s["note"] else "."))
         l.append("")
     o = d["ou"]
     l.append("## Où j en suis\n")
@@ -841,7 +916,8 @@ def main() -> int:
         kp = lire_kiezelpay(Path(a.kiezelpay))
         itch = lire_itch(Path(a.itch), ecrire=not a.simuler)
         d = construire(exports, releve, kiezel, kp, itch,
-                       aujourdhui=dt.datetime.now(PARIS).date())
+                       aujourdhui=dt.datetime.now(PARIS).date(),
+                       stores=lire_stores(STORES_FICHIER))
     except Echec as e:
         print(f"echec : {e}", file=sys.stderr)
         print("rien n a ete ecrit, le dernier fichier valide reste en place", file=sys.stderr)

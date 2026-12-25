@@ -5,6 +5,7 @@ Aucun réseau ni coffre : les exports sont des CSV temporaires et IMAP est simul
 """
 import datetime as dt
 import imaplib
+import json
 import sys
 import tempfile
 import unittest
@@ -255,6 +256,63 @@ class Serie(unittest.TestCase):
             self.assertEqual(par_jour["2026-06-03"]["ventes"], 1)
             self.assertEqual(par_jour["2026-06-03"]["net"], 2.00)
             self.assertEqual(len(d["serie"]), 4)
+
+
+class Stores(unittest.TestCase):
+    def fichier(self, td: str) -> Path:
+        chemin = Path(td) / "stores.json"
+        chemin.write_text(json.dumps({"maj": "2026-12-25", "stores": [
+            {"id": "app-store", "nom": "App Store", "artiste": "1", "note": "accès à ouvrir"},
+            {"id": "google-play", "nom": "Google Play", "en_ligne": 0},
+            {"id": "garmin", "nom": "Garmin", "developpeur": "dev"},
+        ]}), encoding="utf-8")
+        return chemin
+
+    @staticmethod
+    def reponses(url: str):
+        if "lookup" in url:
+            return {"results": [{"wrapperType": "artist"},
+                                {"wrapperType": "software", "trackId": 1},
+                                {"wrapperType": "software", "trackId": 2}]}
+        rang = int(url.split("startPageIndex=")[1].split("&")[0])
+        toutes = [{"id": str(i), "status": "APPROVED", "downloadCount": 10} for i in range(44)]
+        toutes[43]["status"] = "PENDING"
+        return toutes[rang:rang + 30]
+
+    def test_apple_compte_et_garmin_additionne_toutes_les_pages(self):
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(rapport, "_json_public", side_effect=self.reponses):
+            s = rapport.lire_stores(self.fichier(td))
+        self.assertEqual(s["maj"], "2026-12-25")
+        apple, play, garmin = s["liste"]
+        self.assertEqual((apple["en_ligne"], apple["telechargements"]), (2, None))
+        self.assertEqual((play["en_ligne"], play["telechargements"]), (0, None))
+        self.assertEqual((garmin["en_ligne"], garmin["telechargements"], garmin["minimum"]),
+                         (43, 430, True))
+
+    def test_store_injoignable_note_non_lu_sans_echec(self):
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(rapport, "_json_public", side_effect=OSError("reseau coupe")):
+            s = rapport.lire_stores(self.fichier(td))
+        self.assertEqual([x["en_ligne"] for x in s["liste"]], [None, 0, None])
+        self.assertEqual(s["liste"][2]["note"], "store injoignable")
+
+    def test_sans_fichier_la_page_reste_vide(self):
+        self.assertEqual(rapport.lire_stores(Path("/inexistant/stores.json")),
+                         {"maj": None, "liste": []})
+
+    def test_construire_et_etat_portent_les_stores(self):
+        with tempfile.TemporaryDirectory() as td:
+            export = rapport.lire_export(ecrire_export(Path(td), [
+                ligne("2026-12-20 10:00:00 UTC", "Cadran", 1.50)]))
+            r = releve("2026-12-01", "2026-12-24")
+            stores = {"maj": "2026-12-25", "liste": [
+                {"id": "garmin", "nom": "Garmin", "en_ligne": 44, "telechargements": 269,
+                 "minimum": True, "note": ""}]}
+            d = rapport.construire([export], r, 0, stores=stores)
+            self.assertEqual(d["stores"], stores)
+            self.assertEqual(d["totaux"]["ventes"], 1)
+            self.assertIn("269 téléchargements au moins", rapport.etat_markdown(d, r, [export]))
 
 
 class CompteImap(unittest.TestCase):

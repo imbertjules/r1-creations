@@ -36,7 +36,7 @@
 <!-- End Matomo Code -->
 </head>
 <body>
-<div id="ecran" data-etat="chargement" data-version="1.4.0">
+<div id="ecran" data-etat="chargement" data-version="1.5.0">
   <div id="barre"><i id="prog"></i></div>
 
   <header>
@@ -44,7 +44,7 @@
     <button id="case" type="button" aria-pressed="false" aria-label="Marquer cet élément" hidden>
       <span id="case-boite" aria-hidden="true"></span><span id="case-lib">à voir</span>
     </button>
-    <span id="pos"><span id="n">1</span><span class="sep">/</span><span id="tot">3</span></span>
+    <span id="pos"><span id="n">1</span><span class="sep">/</span><span id="tot">5</span></span>
   </header>
 
   <main id="corps">
@@ -97,6 +97,12 @@
         <span id="c-net" class="courbe-net">--</span>
       </div>
       <div id="c-aide" class="courbe-aide">toucher une barre pour lire le jour</div>
+    </section>
+
+    <!-- page 5 : les telechargements, store par store -->
+    <section class="vue" data-vue="5">
+      <div id="s-liste"></div>
+      <p id="s-note" class="note"></p>
     </section>
   </main>
 
