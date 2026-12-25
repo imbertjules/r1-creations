@@ -4,6 +4,7 @@
   // Carte "ventes" : les chiffres de vente de Jules, un ecran a la fois.
   // Page 1 : les totaux d un coup. Page 2 : par source puis par produit.
   // Page 3 : ou j en suis. Page 4 : la courbe des ventes par jour.
+  // Page 5 : les telechargements des applis, store par store.
   // Les chiffres viennent de data.json, publie a cote.
   // Molette et bouton lateral : element suivant ou precedent.
   // Appui sur le nom de page en haut : change de page.
@@ -11,8 +12,8 @@
   // est gardee par le verrou dans creationStorage ; rien n'est mis en cache en clair.
 
   var DATA_URL = 'data.json';
-  var PAGES = ['totaux', 'détail', 'où on en est', 'courbe'];
-  var VERSION = '1.4.0';
+  var PAGES = ['totaux', 'détail', 'où on en est', 'courbe', 'téléchargements'];
+  var VERSION = '1.5.0';
   var PREFIXE = 'r1.ventes';
   var CLE_COCHES = PREFIXE + '.coches.v1';
   var DELAI_RECHARGE = 15 * 60 * 1000;
@@ -378,6 +379,42 @@
     el.cNet.textContent = euro(pt.net) + ' €';
   }
 
+  // --- telechargements par store --------------------------------------------
+  // d.stores.liste : {nom, en_ligne, telechargements, minimum, note}. Un store sans
+  // chiffre l'ecrit en toutes lettres : jamais un zero a la place d'un « non lu ».
+
+  function ligneStore(s) {
+    var lu = s.telechargements !== null && s.telechargements !== undefined;
+    var vide = s.en_ligne === 0;
+    var n = lu ? s.telechargements + (s.minimum ? ' et plus' : '') : (vide ? 'rien en ligne' : 'non lu');
+    var bas = [];
+    if (s.en_ligne) bas.push(s.en_ligne === 1 ? '1 appli en ligne' : s.en_ligne + ' applis en ligne');
+    if (s.note) bas.push(s.note);
+    return { nom: s.nom || 'store', n: n, lu: lu, bas: bas.join(' · ') };
+  }
+
+  function renderStores() {
+    if (!el.sListe) return;
+    var st = (S.data && S.data.stores) || {};
+    var liste = Array.isArray(st.liste) ? st.liste : [];
+    el.sListe.textContent = '';
+    liste.forEach(function (s) {
+      var l = ligneStore(s);
+      var boite = document.createElement('div');
+      boite.className = 'store';
+      [['store-nom', l.nom], ['store-n', l.n], ['store-note', l.bas]].forEach(function (x) {
+        if (!x[1]) return;
+        var e = document.createElement('span');
+        e.className = x[0];
+        e.textContent = x[1];
+        if (x[0] === 'store-n' && !l.lu) e.setAttribute('data-vide', '1');
+        boite.appendChild(e);
+      });
+      el.sListe.appendChild(boite);
+    });
+    el.sNote.textContent = liste.length ? '' : 'téléchargements à venir au prochain relevé';
+  }
+
   function render() {
     afficherPage();
     if (!S.data) {
@@ -393,6 +430,7 @@
     majCase(S.page === 2 ? S.detail[S.idx] : null);
     renderOu();
     renderCourbe();
+    renderStores();
 
     el.n.textContent = S.page === 2 && S.detail.length ? deux(S.idx + 1) : String(S.page);
     el.tot.textContent = S.page === 2 && S.detail.length ? String(S.detail.length) : String(PAGES.length);
@@ -607,6 +645,8 @@
     el.cDate = $('c-date');
     el.cVentes = $('c-ventes');
     el.cNet = $('c-net');
+    el.sListe = $('s-liste');
+    el.sNote = $('s-note');
     el.etat = $('etat');
     el.footer = document.querySelector('footer');
 
@@ -717,6 +757,7 @@
       element: (S.page === 2 && S.detail[S.idx]) ? S.detail[S.idx].nom : null,
       coche: (S.page === 2 && S.detail[S.idx]) ? estCoche(S.detail[S.idx]) : false,
       coches: nombreCoches(),
+      stores: ((S.data && S.data.stores && S.data.stores.liste) || []).map(ligneStore),
       case: el.case ? {
         hidden: !!el.case.hidden,
         pressed: el.case.getAttribute('aria-pressed'),

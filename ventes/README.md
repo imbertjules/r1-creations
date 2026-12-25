@@ -1,17 +1,17 @@
 # Ventes — création r1
 
-- **Version :** 1.4.0
-- **Date :** 2026-12-18
+- **Version :** 1.5.0
+- **Date :** 2026-12-25
 - **Adresse :** https://imbertjules.github.io/r1-creations/ventes/
 - **Source :** `ventes/index.html`, `ventes/style.css`, `ventes/app.js`, `ventes/chiffrement.js`, `ventes/verrou.js`, `ventes/verrou.css`, `ventes/data.json`, `ventes/etat.md.enc`, `ventes/outil/r1_ventes_rapport.py`, `ventes/essais/parcours.mjs`, `ventes/creation.json`, `ventes/VERSION`
 - **QR :** `qr/ventes.html` (page plein écran) — contenu JSON dans `qr/ventes.json`
 
 ## Ce que fait la carte
 
-Quatre pages sur 240 × 282 : **totaux** (net encaissé en euros, ventes, retours, période annoncée
+Cinq pages sur 240 × 282 : **totaux** (net encaissé en euros, ventes, retours, période annoncée
 et période réellement couverte), **détail** (par source puis par produit, du plus fort au plus
 faible), **où on en est** (mois, année, meilleure source, période précédente, retours), **courbe**
-(le net de chaque jour en barres, sur la période). Le relevé du pied de carte passe en orange
+(le net de chaque jour en barres, sur la période), **téléchargements** (les applis, store par store). Le relevé du pied de carte passe en orange
 quand la donnée est ancienne ou hors ligne.
 
 ## La courbe
@@ -30,6 +30,19 @@ blanche, les autres sont orange.
 - Bouton latéral : fait tourner la fenêtre (tout → 7 j → 14 j → tout).
 - Clavier (test bureau) : flèches gauche/droite pour le jour, `z` pour la fenêtre.
 - Un ancien relevé sans série affiche « série à venir » sans casser le reste.
+
+## Les téléchargements
+
+La page **téléchargements** écrit une ligne par store : App Store, Google Play, Huawei, Samsung
+et Garmin. La liste est tenue sur le fix dans `/opt/data/ventes/stores.json`, hors du dépôt :
+
+- `artiste` (App Store) : le nombre d'applis en ligne est lu sur le store public. Apple ne
+  publie pas les téléchargements : il faut un accès à App Store Connect.
+- `developpeur` (Garmin) : applis et téléchargements lus sur le store public. Garmin ne donne
+  que des paliers (1, 10, 100…) : la somme est un minimum, écrite « et plus ».
+- sinon `en_ligne`, écrit à la main ; à changer quand une première appli y est publiée.
+
+Un store injoignable s'écrit « non lu », jamais zéro, et ne bloque pas le relevé des ventes.
 
 ## La case à cocher
 
@@ -99,4 +112,4 @@ Français normal, avec accents et apostrophes. Taille fixe 240 × 282 px.
 
 ## Versionnage
 
-Tag git : `ventes-v1.4.0`. L'historique détaillé est dans `CHANGELOG.md`.
+Tag git : `ventes-v1.5.0`. L'historique détaillé est dans `CHANGELOG.md`.

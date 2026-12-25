@@ -2,7 +2,7 @@
   "baseUrl": "https://imbertjules.github.io/r1-creations/",
   "defaultIconUrl": "https://github.com/imbertjules.png",
   "defaultThemeColor": "#FE5000",
-  "maj": "2026-12-20",
+  "maj": "2026-12-25",
   "creations": [
     {
       "id": "spotify",
@@ -38,11 +38,11 @@
       "id": "ventes",
       "title": "Ventes",
       "url": "https://imbertjules.github.io/r1-creations/ventes/",
-      "description": "Tes ventes Garmin et KiezelPay, source par source",
+      "description": "Tes ventes et tes téléchargements, store par store",
       "iconUrl": "https://github.com/imbertjules.png",
       "themeColor": "#FE5000",
-      "version": "1.4.0",
-      "date": "2026-12-18"
+      "version": "1.5.0",
+      "date": "2026-12-25"
     },
     {
       "id": "album",

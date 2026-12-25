@@ -372,3 +372,39 @@ footer[data-frais="0"] #etat { color: var(--accent); }
   color: var(--dim);
   margin-top: 2px;
 }
+
+/* ---- page 5 : les telechargements par store ---- */
+
+.store {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  padding: 4px 0 5px;
+  border-bottom: 1px solid var(--line);
+}
+
+.store-nom {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.store-n {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: right;
+}
+
+.store-n[data-vide="1"] {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.store-note {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  line-height: 13px;
+  color: var(--dim);
+}

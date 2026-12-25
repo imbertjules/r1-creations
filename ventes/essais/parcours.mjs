@@ -86,7 +86,17 @@ function releveEssai() {
       meilleure_source: 'Garmin',
       tendance: { lisible: true, de: jour(debut), a: jour(fin), ventes: 38, net: 110 }
     },
-    alertes: ['dernière vente le 12/12', 'KiezelPay non lu']
+    alertes: ['dernière vente le 12/12', 'KiezelPay non lu'],
+    stores: {
+      maj: jour(fin),
+      liste: [
+        { id: 'app-store', nom: 'App Store', en_ligne: 8, telechargements: null, minimum: false, note: 'accès Apple à ouvrir' },
+        { id: 'google-play', nom: 'Google Play', en_ligne: 0, telechargements: null, minimum: false, note: '' },
+        { id: 'huawei', nom: 'Huawei', en_ligne: 0, telechargements: null, minimum: false, note: '' },
+        { id: 'samsung', nom: 'Samsung', en_ligne: 0, telechargements: null, minimum: false, note: '' },
+        { id: 'garmin', nom: 'Garmin', en_ligne: 44, telechargements: 1269, minimum: true, note: '' }
+      ]
+    }
   };
 }
 
@@ -381,7 +391,7 @@ async function main() {
       };
     })()`;
 
-    for (let page = 1; page <= 4; page++) {
+    for (let page = 1; page <= 4; page++) { // la page 5 a son propre contrôle plus bas
       await jusqua('page ' + page, 'window.__carte().page', (v) => v === page);
       const m = await evaluer(mesure);
       const textePage = await evaluer('document.getElementById("page").textContent');
@@ -451,6 +461,22 @@ async function main() {
       !!(cs && cs.jours === 7), JSON.stringify(cs));
     await clicPuce('0');
     await jusqua('retour à la période complète', 'window.__carte().courbe.jours', (v) => v === 31);
+
+    // 3 ter. page téléchargements : chaque store, sans zéro à la place d'un « non lu ».
+    await evaluer('(document.getElementById("page").click(), true)');
+    await jusqua('page téléchargements', 'window.__carte().page', (v) => v === 5);
+    const m5 = await evaluer(mesure);
+    if (process.env.VENTES_ESSAI_CAPTURE) {
+      const img = await cdp.envoyer('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(process.env.VENTES_ESSAI_CAPTURE, 'page-5.png'), Buffer.from(img.data, 'base64'));
+    }
+    verifier('page 5 (téléchargements) : aucun texte sous 10 px', m5.sous.length === 0, JSON.stringify(m5.sous));
+    verifier('page 5 (téléchargements) : tout tient dans 240 × 282 px',
+      m5.debord.length === 0 && m5.vues.length === 0, JSON.stringify({ debord: m5.debord, vues: m5.vues }));
+    const st = await evaluer('Array.from(document.querySelectorAll(".store")).map((e) => e.innerText.replace(/\\s+/g, " ").trim())');
+    verifier('les cinq stores sont écrits, avec leur état réel',
+      st.length === 5 && st[0] === 'App Store non lu 8 applis en ligne · accès Apple à ouvrir' &&
+      st[1] === 'Google Play rien en ligne' && st[4] === 'Garmin 1269 et plus 44 applis en ligne', JSON.stringify(st));
 
     // 4. retour au premier plan : le relevé est relu.
     await evaluer('window.__essaiVis = "hidden"; document.dispatchEvent(new Event("visibilitychange")); true');
